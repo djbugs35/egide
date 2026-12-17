@@ -9,9 +9,10 @@ const DEUX_GROUPES = (fin) => [`bleu.avions.0.${fin}`, `bleu.avions.1.${fin}`];
 
 export const REGLAGES = [
   {section: "vue.reglages.section_menace", id: "drones", chemins: ["rouge.nombre"], libelle: "vue.reglages.drones", min: 50, max: 2000, pas: 50},
+  {section: "vue.reglages.section_menace", id: "leurres", chemins: ["rouge.leurres_nombre"], libelle: "vue.reglages.leurres", min: 0, max: 2000, pas: 50},
   {section: "vue.reglages.section_menace", id: "vitesse_drones", chemins: ["rouge.surcharges.vitesse_kmh"], libelle: "vue.reglages.vitesse_drones", min: 150, max: 1200, pas: 10},
   {section: "vue.reglages.section_menace", id: "altitude_drones", chemins: ["rouge.surcharges.altitude_croisiere_m"], libelle: "vue.reglages.altitude_drones", min: 20, max: 1000, pas: 10},
-  {section: "vue.reglages.section_menace", id: "concentration", chemins: ["rouge.concentration_max"], libelle: "vue.reglages.concentration", min: 20, max: 1000, pas: 10},
+  {section: "vue.reglages.section_menace", id: "concentration", chemins: ["rouge.concentration_max"], libelle: "vue.reglages.concentration", min: 10, max: 1000, pas: 10},
   {section: "vue.reglages.section_menace", id: "cibles", chemins: ["theatre.cibles_nombre"], libelle: "vue.reglages.cibles", min: 1, max: 20, pas: 1},
   {section: "vue.reglages.section_menace", id: "eclatement", chemins: ["rouge.fourmi_eclatement_rayon_km"], libelle: "vue.reglages.eclatement", min: 0, max: 150, pas: 5},
   {section: "vue.reglages.section_menace", id: "couloir", chemins: ["rouge.fourmi_largeur_couloir_km"], libelle: "vue.reglages.couloir", min: 1, max: 30, pas: 1},
@@ -41,6 +42,7 @@ export const REGLAGES = [
   {section: "vue.reglages.section_theatre", id: "antennes", chemins: ["bleu.radar.surcharges.hauteur_antenne_m"], libelle: "vue.reglages.antennes", min: 5, max: 100, pas: 5},
   {section: "vue.reglages.section_theatre", id: "reaction", chemins: ["bleu.conduite.delai_reaction_s"], libelle: "vue.reglages.reaction", min: 0, max: 300, pas: 10},
   {section: "vue.reglages.section_theatre", id: "replanification", chemins: ["bleu.conduite.pas_decision_s"], libelle: "vue.reglages.replanification", min: 1, max: 30, pas: 1},
+  {section: "vue.reglages.section_theatre", id: "rayon_protection", chemins: ["bleu.conduite.rayon_protection_km"], libelle: "vue.reglages.rayon_protection", min: 1, max: 100, pas: 1},
 ];
 
 /** Rendre l'unité d'affichage d'un réglage, lue dans le suffixe de son premier chemin. */
@@ -65,12 +67,16 @@ function creer_curseur(reglage, surChangement) {
 }
 
 /**
- * Construire les curseurs dans `conteneur` ; `surChangement(modifications)` reçoit chaque geste ({chemin: valeur}).
- * Rend `afficher_valeurs(contexte)` qui replace les curseurs, `contexte` : {valeur(chemin), aide(chemin)}.
+ * Construire les curseurs dans `conteneur`, et des contrôles de section optionnels (`controles`, listés par ordre
+ * d'apparition) ; `surChangement(modifications)` reçoit chaque geste ({chemin: valeur}). Un contrôle est
+ * `{section, creer(groupe, surChangement) -> élément, rafraichir(élément, contexte)}`, ajouté en fin de sa section.
+ * Rend `afficher_valeurs(contexte)` qui replace les curseurs et les contrôles, `contexte` : {valeur(chemin),
+ * aide(chemin), actif(id) — un curseur inactif est grisé et ne reçoit plus de geste}.
  */
-export function construire_reglages(conteneur, surChangement) {
+export function construire_reglages(conteneur, surChangement, controles = []) {
   const curseurs = [];
-  for (const section of new Set(REGLAGES.map((r) => r.section))) {
+  const controles_places = [];
+  for (const section of new Set([...REGLAGES.map((r) => r.section), ...controles.map((c) => c.section)])) {
     const groupe = document.createElement("details");
     groupe.open = section !== "vue.reglages.section_theatre";
     groupe.innerHTML = `<summary>${t(section)}</summary>`;
@@ -78,6 +84,11 @@ export function construire_reglages(conteneur, surChangement) {
       const curseur = creer_curseur(reglage, surChangement);
       curseurs.push({reglage, ...curseur});
       groupe.append(curseur.etiquette);
+    }
+    for (const controle of controles.filter((c) => c.section === section)) {
+      const element = controle.creer(groupe, surChangement);
+      controles_places.push({controle, element});
+      groupe.append(element);
     }
     conteneur.append(groupe);
   }
@@ -87,6 +98,10 @@ export function construire_reglages(conteneur, surChangement) {
       curseur.value = valeur;
       sortie.textContent = afficher(reglage, valeur);
       etiquette.title = contexte.aide(reglage.chemins[0]);
+      const actif = contexte.actif ? contexte.actif(reglage.id) : true;
+      curseur.disabled = !actif;
+      etiquette.classList.toggle("desactive", !actif);
     }
+    for (const {controle, element} of controles_places) controle.rafraichir(element, contexte);
   };
 }

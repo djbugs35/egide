@@ -36,6 +36,11 @@ DEFAUTS_REACTION = {
     "reaction_esquive_reduction": 0.3,
     "reaction_esquive_perte_vitesse": 0.3,
 }
+# Les leurres (dummies) partent de zero : un scenario sans la cle n'en envoie pas.
+DEFAUTS_LEURRES = {"leurres_nombre": 0}
+# Les zones de tir amies sont eteintes par defaut et le rayon de protection des C2 est pose a 15 km :
+# un scenario ecrit avant les cles se resout inchange.
+DEFAUTS_CONDUITE = {"avions_hors_zones_tir": False, "rayon_protection_km": 15}
 
 
 def _vers_geo(points, altitude: float) -> list[dict]:
@@ -73,6 +78,18 @@ def _resoudre_groupes(groupes: list[dict] | None, fichiers: dict, cibles_nombre:
         reglages = {cle: valeur for cle, valeur in groupe.items() if cle not in {"unite", "surcharges"}}
         if not 0 <= reglages["cible"] < cibles_nombre:
             raise ScenarioInvalideError(f"groupe {groupe['unite']} : cible {reglages['cible']} inexistante")
+        # Comme l'essaim, le groupe part des proprietes de son unite (MODELE § 27) : sans ce repli, un
+        # groupe sans vitesse_kmh fait des pas NaN (raid gele) et sans altitude_m des ECEF NaN. Les unites
+        # sans vitesse au sol (avions) exigent une vitesse_kmh explicite.
+        reglages_si = convertir_objet(reglages)
+        if "vitesse" not in reglages_si:
+            if "vitesse" not in modele:
+                raise ScenarioInvalideError(
+                    f"groupe {groupe['unite']} : vitesse_kmh requise, l'unite n'a pas de vitesse"
+                )
+            reglages_si["vitesse"] = modele["vitesse"]
+        if "altitude" not in reglages_si:
+            reglages_si["altitude"] = modele.get("altitude_croisiere", 0)
         resolus.append(
             {
                 "id": modele["id"],
@@ -81,7 +98,7 @@ def _resoudre_groupes(groupes: list[dict] | None, fichiers: dict, cibles_nombre:
                 "instant": 0,
                 "trajectoire": "croisiere",
                 "apogee": 0,
-                **convertir_objet(reglages),
+                **reglages_si,
             }
         )
     return resolus
@@ -115,8 +132,17 @@ def _resoudre_avions(groupes: list, fichiers: dict) -> list[dict]:
         arme = unite_si(avion["emport"], fichiers, groupe.get("surcharges_emport"))
         altitude = float(groupe["altitude_m"])
         orbites = _vers_geo(groupe.get("orbites_placees"), altitude)
+        # Vol en paire (2 par 2) : ecart lateral resolu en metres (SI).
         resolus.append(
-            {**avion, "nombre": groupe["nombre"], "altitude": altitude, "orbites_placees": orbites, "arme": arme}
+            {
+                **avion,
+                "nombre": groupe["nombre"],
+                "altitude": altitude,
+                "paires": bool(groupe.get("paires", False)),
+                "ecart_paire_m": float(groupe.get("ecart_paire_km", 1)) * 1000.0,
+                "orbites_placees": orbites,
+                "arme": arme,
+            }
         )
     return resolus
 
@@ -272,6 +298,7 @@ def resoudre_scenario(brut: dict, fichiers: dict) -> dict:
     try:
         drone = unite_si(rouge["unite"], fichiers, rouge.get("surcharges"))
         reglages_rouge = {
+            **DEFAUTS_LEURRES,
             **DEFAUTS_REACTION,
             **{
                 cle: valeur
@@ -312,7 +339,7 @@ def resoudre_scenario(brut: dict, fichiers: dict) -> dict:
             "avions": _resoudre_avions(bleu["avions"], fichiers),
             "sol": _resoudre_sol(bleu["sol"], fichiers),
             "radar": _resoudre_radar(bleu["radar"], fichiers),
-            "conduite": convertir_objet(bleu["conduite"]),
+            "conduite": convertir_objet({**DEFAUTS_CONDUITE, **bleu["conduite"]}),
             "reseau": _resoudre_reseau(bleu.get("reseau"), theatre, len(bleu["avions"]), fichiers),
             # Ordres tries par instant : le moteur les applique dans l'ordre, sans revenir en arriere.
             "ordres": sorted(

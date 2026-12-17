@@ -29,7 +29,8 @@ function emettre(monde) {
   for (const drone of monde.drones) {
     if (drone.fait_emis) continue;
     if (!drone.vivant) essaim.en_route.push({t: connu, perte: {...drone.geo}});
-    else if (drone.arrive) essaim.en_route.push({t: connu, frappe: drone.cible});
+    // Un leurre arrivé n'a pas frappé : il ne signale pas de brèche (MODELE § 6.2).
+    else if (drone.arrive && !drone.leurre) essaim.en_route.push({t: connu, frappe: drone.cible});
     else continue;
     drone.fait_emis = true;
   }
@@ -94,7 +95,8 @@ function decider(monde) {
   const reaction = algo(monde.registre, scenario.rouge.reaction, "reaction");
   const contexte = {reglages: scenario.rouge, cibles: monde.cibles.map((c) => c.geo), foyers: essaim.foyers, bilans: essaim.bilans};
   for (const drone of monde.drones) {
-    if (!drone.vivant || drone.arrive || monde.t < drone.depart) continue;
+    // Les leurres ne se redirigent jamais : c'est leur rôle de tenir leur route (MODELE § 6.2).
+    if (!drone.vivant || drone.arrive || drone.leurre || monde.t < drone.depart) continue;
     const vue = {
       geo: drone.geo, cible: drone.cible, route: drone.route.map((p) => p.geo),
       reaffectations: drone.reaffectations ?? 0, detours: drone.detours ?? 0,

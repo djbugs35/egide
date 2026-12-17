@@ -1,11 +1,11 @@
 // La simulation : état du monde, boucle à pas fixe, bilan (MODELE § 8 et § 9). Pur : ni DOM, ni réseau, ni horloge.
-import {avancer_avions, brouiller, creer_avions, livrer_consignes, planifier_avions, resoudre_tirs_en_vol, tirer_air} from "./defense_air.js";
+import {avancer_avions, brouiller, creer_avions, destination_transit, livrer_consignes, planifier_avions, resoudre_tirs_en_vol, tirer_air} from "./defense_air.js";
 import {creer_postes, tirer_sol} from "./defense_sol.js";
 import {algo} from "./algos.js";
 import {direct, inverse, vers_ecef} from "./geodesie.js";
 import {indexer_drones} from "./grille.js";
 import {creer_hasard} from "./hasard.js";
-import {avancer_drones, creer_drones, detecter_drones} from "./menace.js";
+import {avancer_drones, compteurs_leurres, creer_drones, detecter_drones} from "./menace.js";
 import {OUTILS} from "./outils.js";
 import {compteurs_reaction, creer_essaim, faire_reagir} from "./reaction.js";
 import {acces_avion, preparer_reseau} from "./reseau.js";
@@ -67,7 +67,7 @@ export function creer_monde(scenario, {registre, journal = true}) {
     tirs_en_vol: [],
     fuites: cibles.map(() => 0),
     // Les compteurs des drones défensifs n'apparaissent que s'il y en a : un bilan sans eux garde sa forme d'avant.
-    compteurs: {tirs_air: 0, tirs_sol: 0, detruits_air: 0, detruits_sol: 0, ...compteurs_defensifs(scenario), ...compteurs_reaction(scenario)},
+    compteurs: {tirs_air: 0, tirs_sol: 0, detruits_air: 0, detruits_sol: 0, ...compteurs_leurres(scenario), ...compteurs_defensifs(scenario), ...compteurs_reaction(scenario)},
     // Connaissance de l'essaim réactif (MODELE § 22) ; null : l'essaim ne réagit pas.
     essaim: creer_essaim(scenario, cibles.length),
     brouilleurs: scenario.avions.some((g) => g.nombre > 0 && g.arme.type === "brouillage"),
@@ -97,7 +97,10 @@ function appliquer_ordres(monde) {
       if (!acces) continue;
       recus.push(avion.id);
       if (acces.latence > 0) avion.consigne = {t: monde.t + acces.latence, point: ordre.point, ordre: true};
-      else Object.assign(avion, {etat: "ralliement", point: {...ordre.point, alt: avion.geo.alt}, ordre: true});
+      else {
+        const {but, route} = destination_transit(monde, avion, {...ordre.point, alt: avion.geo.alt});
+        Object.assign(avion, {etat: "ralliement", point: but, route, ordre: true});
+      }
     }
     journaliser(monde, {type: "ordre", avions: recus, point: ordre.point});
   }

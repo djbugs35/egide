@@ -75,6 +75,17 @@ which one will be targeted.
 
 The simulation (step 2) replaces this approximation and must find it again when the swarm is uniformly spread.
 
+### 6.2 Decoys
+Besides the swarm, `rouge.leurres_nombre` drones may be sent as decoys (dummies): they carry no warhead and are never
+re-targeted. They are **part of the base swarm** — same target distribution, same tactic, same departure points — and
+**follow the flight plan** of their target. Without a drawn plan, that plan is the route to the target: they follow
+it, then, without striking, **keep flying straight** (current heading) past it, until they leave the theatre. **With a
+drawn flight plan** (`rouge.plan_de_vol`), they follow the waypoints **without joining the target**: after the last
+point they keep flying straight, until they leave the theatre. They are detected and shot down like the drones. At the
+end of their route they count as `leurres_parvenus`, count no leak and do not signal a breach to the reactive swarm.
+Their only effect is to distract the defence and make it spend ammunition (`leurres_detruits`, `leurres_parvenus` in
+the summary).
+
 ## 7 · Known limits
 - Radar coverage without terrain: continuous along the border, at the horizon of § 2 (terrain arrives in milestone 2).
 - No countermeasures, no decoys, no avoidance manoeuvres by the drones.
@@ -107,10 +118,32 @@ A drone is seen as soon as it enters the disc of radius R + d_det (§ 2); it is 
    |D + V t| ≤ v_a t + r_weapon (root of the quadratic, `delai_interception`), within a 15-min horizon;
 4. sends the aircraft to the extrapolated point that maximises strength / (1 + aircraft already sent to the same cell).
 
+The assignment in step 4 is the scenario algorithm `conduite.allocation` (§ 10): the default is the track density above;
+`plus_proche` sends each aircraft to its nearest track; `protection_zone` makes each aircraft protect the C2 or target
+nearest its orbit: it holds its position unless a track threatens that point — its straight extrapolation passes within
+`conduite.rayon_protection_km` (default 15 km) and does so within the 15-min horizon — and then leaves to intercept the
+threat whose closest approach to the protected point is the soonest (assumptions: straight extrapolation in the ECEF
+plane; the command centre that is a swarm target counts once, as a C2; deconfliction within a centre: one track is
+assigned to at most one aircraft per protected point, in order of urgency; no deconfliction between centres, an
+algorithm only sees its centre's aircraft). For this allocation only, the map draws the
+radius as a dashed circle around each in-service C2 and each target, labelled with its value in kilometres (2D and 3D).
+
 ### 8.4 Aircraft movement
 Positioning at `avions_vitesse_kmh` (straight line; the turn, § 3.1, is neglected). As soon as a drone comes within 3
 weapon ranges, the aircraft switches to engagement and flies towards it at `avions_vitesse_engagement_kmh`. With no
 target left, it replans or returns to its orbit.
+Optional paired flight (`avions[].paires`): within a group the aircraft take off two by two from one nominal point,
+offset laterally by `avions[].ecart_paire_km` (default 1 km) from it; the engagement point is offset by the same
+amount, perpendicular to the track, so the pair transits on approximately parallel geodesics (simplifying assumption:
+the lateral offset is constant over the transit). An orbit drawn in the editor is not moved; its partner takes the
+whole gap.
+Optional friendly fire-control zones (`conduite.avions_hors_zones_tir`, off): the firing zone of each target — the
+engagement envelope of its ground posts and batteries in service — forms a no-go circle for the aircraft (type "avion";
+defensive drones are exempt). The station point is pushed
+just outside the circles (500 m margin) and the transit gets a waypoint around every circle the track crosses, at
+1.3× its radius, with the same local-plane projection as the swarm's detour (§ 22.3). Only the stationing and its
+transit are constrained: the return to orbit flies direct and the engagement pursuit chases the threat (simplifying
+assumption: a detour waypoint can sit inside another circle only if the two circles overlap).
 
 ### 8.5 Shots
 - Air: at the nearest untargeted drone in range. Laser: impact after `laser_duree_designation_s`, the aircraft does not
@@ -192,7 +225,7 @@ by a unit (`algos` of the unit file, merged role by role with its ancestors) or 
 | mouvement | unit (drone, aircraft) | `avancer(mobile, route, distance, outils)` |
 | detection | unit (radar) | `preparer(scenario, radar, outils)`, `detecte(etat, drone, outils)` |
 | pistage | scenario (`bleu.conduite.pistage`) | `pister(drones, outils)` |
-| allocation | scenario (`bleu.conduite.allocation`) | `allouer(avions, pistes, outils)` |
+| allocation | scenario (`bleu.conduite.allocation`) | `allouer(avions, pistes, outils, contexte)` |
 | tir | unit (weapon) | `planifier_tir(arme, distance)` |
 | tir_sol | unit (post) | `cadence(poste, vitesse_cible)` |
 
@@ -839,9 +872,11 @@ The debriefing is computed after the raid, from the world's final state and its 
 changes nothing in the simulation: it is a reading, valid in the 2D view as in 3D.
 
 ### 28.1 The defence's grade
-The threats count the swarm and the groups (§ 27). A threat is intercepted if it is destroyed (air, ground or jamming),
-and hits if it arrives. Interception rate τ = intercepted / threats. Grade: A if τ ≥ 95%, B if τ ≥ 85%, C if τ ≥ 70%,
-D if τ ≥ 50%, E otherwise. These thresholds are a game scale, with no other basis.
+The threats count the swarm and the groups (§ 27), decoys excluded: they carry no payload, so they are neither
+threats nor hits — they are reported separately (decoys destroyed, decoys through). A threat is intercepted if it is
+destroyed (air, ground or jamming), and hits if it arrives. Interception rate τ = intercepted / threats. Grade:
+A if τ ≥ 95%, B if τ ≥ 85%, C if τ ≥ 70%, D if τ ≥ 50%, E otherwise. These thresholds are a game scale, with no
+other basis.
 
 ### 28.2 Cause of each hit
 A hit receives the first cause that applies: **not detected** (no radar saw it), **detected, unknown to control** (seen,

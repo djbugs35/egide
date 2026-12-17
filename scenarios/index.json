@@ -4,6 +4,22 @@
     "nom": "Auto-configuration — France"
   },
   {
+    "id": "comparaison_allocations",
+    "nom": "Comparaison d'allocation : 50 drones + 50 leurres, 4 paires réparties, C2 ciblé"
+  },
+  {
+    "id": "comparaison_allocations_sans_c2",
+    "nom": "Comparaison d'allocation sans CDC ciblé : 50 drones + 50 leurres, 4 paires réparties"
+  },
+  {
+    "id": "comparaison_assignement_piste",
+    "nom": "Comparaison d'assignement de piste : 50 drones + 100 leurres, 4 paires, 0 poste sol, C2 non ciblé"
+  },
+  {
+    "id": "multi_menace",
+    "nom": "Multi-menace : 3 colonnes de 10 drones sur une cible, 2 paires sur le point, 0 poste sol"
+  },
+  {
     "id": "reference",
     "nom": "Référence : 1 000 drones rapides contre une défense mixte"
   }

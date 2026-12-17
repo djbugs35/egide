@@ -50,7 +50,7 @@ function analyser_frappes(monde, parDrone) {
   const causes = Object.fromEntries(Object.keys(CAUSES).map((c) => [c, 0]));
   const cibles = monde.cibles.map((_, k) => ({cible: k, nom: nom_cible(monde, k), frappes: 0, causes: {}}));
   for (const drone of monde.drones) {
-    if (!drone.arrive) continue;
+    if (!drone.arrive || drone.leurre) continue;
     const cause = cause_frappe(drone, parDrone.get(drone.id) ?? 0);
     causes[cause]++;
     const fiche = cibles[drone.cible];
@@ -105,7 +105,7 @@ const minutes = (s) => t("vue.commun.minutes", {n: Math.floor(s / 60)});
 
 /** Rendre les constats chiffrés du § 28.4, au plus cinq. */
 function points_faibles(resume) {
-  const {causes, cibles, tireurs, radars, frappes, munitions_air} = resume;
+  const {causes, cibles, tireurs, radars, frappes, munitions_air, leurres} = resume;
   const constats = [];
   const principale = dominante(causes);
   if (frappes && principale) constats.push(t("vue.debrief.c_principale", {p: pourcent(causes[principale] / frappes), cause: t(CAUSES[principale])}));
@@ -116,6 +116,7 @@ function points_faibles(resume) {
     const premier = Math.min(...epuises.map((t) => t.premier_epuisement));
     constats.push(t("vue.debrief.c_epuises", {n: epuises.reduce((s, x) => s + x.epuises, 0), t: minutes(premier)}));
   }
+  if (leurres?.abattus) constats.push(t("vue.debrief.c_leurres", {n: leurres.abattus}));
   const muets = radars.filter((r) => r.detections === 0);
   if (muets.length) constats.push(t("vue.debrief.c_muets", {n: muets.length, liste: muets.map((r) => `R${r.radar + 1}`).join(", ")}));
   if (frappes && munitions_air.initiales && munitions_air.restantes / munitions_air.initiales > 0.5) {
@@ -127,10 +128,17 @@ function points_faibles(resume) {
 /** Rendre le débriefing complet d'un monde terminé, tenu avec son journal (MODELE § 28). */
 export function debriefer(monde) {
   const {parDrone, parTireur} = lire_tirs(monde);
-  const menaces = monde.drones.length;
-  const interceptees = monde.drones.filter((d) => !d.vivant).length;
-  const frappes = monde.drones.filter((d) => d.arrive).length;
+  // Les leurres (MODELE § 6.2) ne comptent ni comme menaces ni comme frappes : sans charge d'attaque, ils
+  // n'arrivent jamais sur une cible — sans cette exclusion, 100 leurres au large noteraient E une défense
+  // parfaite des drones à charge. Ils sont rapportés à part (leurres).
+  const reelles = monde.drones.filter((d) => !d.leurre);
+  const menaces = reelles.length;
+  const interceptees = reelles.filter((d) => !d.vivant).length;
+  const frappes = reelles.filter((d) => d.arrive).length;
   const taux = menaces ? interceptees / menaces : 0;
+  const leurres = monde.drones.some((d) => d.leurre)
+    ? {abattus: monde.drones.filter((d) => d.leurre && !d.vivant).length, parvenus: monde.drones.filter((d) => d.leurre && d.survole).length}
+    : null;
   const {causes, cibles} = analyser_frappes(monde, parDrone);
   const tireurs = analyser_tireurs(monde, parTireur);
   const {radars, chronologie} = analyser_temps(monde);
@@ -138,6 +146,6 @@ export function debriefer(monde) {
     initiales: monde.scenario.avions.reduce((s, g) => s + g.nombre * g.emport_nombre, 0),
     restantes: monde.avions.reduce((s, a) => s + a.munitions, 0),
   };
-  const resume = {menaces, interceptees, frappes, taux, note: note_defense(taux), duree: monde.t, causes, cibles, tireurs, radars, chronologie, munitions_air};
+  const resume = {menaces, interceptees, frappes, taux, note: note_defense(taux), duree: monde.t, causes, cibles, tireurs, radars, chronologie, munitions_air, leurres};
   return {...resume, points_faibles: points_faibles(resume)};
 }

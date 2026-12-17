@@ -67,6 +67,14 @@ test("essaim réactif : même graine, même raid ; chaque réaction est journali
   assert.ok(reactions.length > 0, "le raid dispersé déclenche des réactions");
 });
 
+test("leurres : l'essaim réactif ne les redirige pas, ils tiennent leur route", () => {
+  const reactif = scenario({...PETIT, "rouge.tactique": "disperse", "rouge.reaction": "adaptatif", "rouge.leurres_nombre": 50});
+  const monde = simuler(reactif, {registre: REGISTRE, journal: true});
+  assert.ok(bilan(monde).reaffectations + bilan(monde).detours > 0, "l'essaim réactif décide");
+  assert.ok(monde.evenements.every((e) => e.type !== "reaction" || !monde.drones[e.drone].leurre), "aucun leurre redirigé");
+  assert.ok(monde.drones.filter((d) => d.leurre).every((d) => !d.reaffectations && !d.detours), "les leurres n'ont jamais changé de route");
+});
+
 test("esquive : un tir air sur un drone réactif porte le Pk de l'arme réduit de reaction_esquive_reduction", () => {
   const monde = simuler(scenario({...PETIT, "rouge.reaction": "adaptatif"}), {registre: REGISTRE, journal: true});
   const tirs = monde.evenements.filter((e) => e.type === "tir" && e.couche === "air");

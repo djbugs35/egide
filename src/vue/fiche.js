@@ -7,7 +7,7 @@ import {t} from "../i18n.js";
 import {noeud_element} from "./edition.js";
 
 const parmi = (index, prefixes) => index.filter((u) => !u.base && prefixes.some((p) => sans_prive(u.id).startsWith(p))).map((u) => ({valeur: u.id, libelle: u.nom}));
-const algos_du_role = (algos, role) => algos.filter((a) => a.role === role).map((a) => ({valeur: a.id, libelle: a.nom}));
+const algos_du_role = (algos, role) => algos.filter((a) => a.role === role).map((a) => ({valeur: a.id, libelle: a.nom, titre: a.description ?? null}));
 
 /**
  * Contrôle d'un algorithme surchargé pour un rôle : « hérité » ôte la surcharge, un choix la pose ; seuls les autres

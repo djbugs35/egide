@@ -177,13 +177,17 @@ Each decision of the engine is a **role**. An algorithm holds a role; it is chos
 | mouvement | unit (drone, aircraft) `algos.mouvement` | `avancer(mobile, route, distance, outils)` | how a vehicle travels its route |
 | detection | radar unit `algos.detection` | `preparer(scenario, radar, outils)`, `detecte(etat, drone, outils)`, optional `detecte_par` | who sees what |
 | pistage | `bleu.conduite.pistage` | `pister(drones, outils)` | how detections form tracks |
-| allocation | `bleu.conduite.allocation` | `allouer(avions, pistes, outils)` → `[{avion, point, explication}]` | which aircraft goes to which track |
+| allocation | `bleu.conduite.allocation` | `allouer(avions, pistes, outils, contexte)` → `[{avion, point, explication}]` | which aircraft goes to which track |
 | tir | weapon unit `algos.tir` | `planifier_tir(arme, distance)` → `{vol, occupation}` | a shot's flight time and busy time |
 | tir_sol | post unit `algos.tir_sol` | `cadence(poste, vitesse_cible)` | a post's engagements on a target |
 
 Public algorithms available: `algos/index.json` (or the `catalogue.html` explorer). For `rouge.tactique`, the short
 names `direct`, `disperse`, `fourmi`, `plan_de_vol` stand for `global/comportement/essaim_…`; any full identifier is
 accepted.
+
+For `allocation`, `contexte` = `{centres: [{id, geo}]}` (command centres in service), `cibles: [{id, geo}]` (targets,
+excluding the command centre that is a swarm target) and `rayon_protection` (m, `conduite.rayon_protection`): only
+`protection_zone` reads it; the other algorithms ignore it.
 
 ### 4.2 Contract
 

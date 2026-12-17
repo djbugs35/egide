@@ -40,4 +40,6 @@ export function resoudre_tir(monde, drone, pk, couche, origine, tireur, details 
   if (!detruit) return;
   drone.vivant = false;
   monde.compteurs[`detruits_${couche}`]++;
+  // Un leurre abattu a fait son œuvre : la défense a consommé de la munition sans résultat (MODELE § 6.2).
+  if (drone.leurre) monde.compteurs.leurres_detruits++;
 }

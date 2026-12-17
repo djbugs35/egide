@@ -37,6 +37,32 @@ export function dessiner_anneaux(ctx, camera, monde, calques) {
   chemin_cercle(ctx, camera, origine, zone, 144);
   ctx.stroke();
   if (calques.couverture) dessiner_couverture(ctx, camera, monde);
+  dessiner_protections(ctx, camera, monde);
+}
+
+/**
+ * Tracer le rayon de protection (MODELE § 8.3) en pointillés autour de chaque C2 en service et de chaque cible,
+ * avec sa valeur en kilomètres : l'allocation « protection de zone » est la seule à l'utiliser, d'où sa couleur
+ * « conduite ». Le CDC visé par l'essaim est une cible et un C2 à la fois : il n'est tracé qu'une fois.
+ */
+function dessiner_protections(ctx, camera, monde) {
+  const conduite = monde.scenario.conduite;
+  if (conduite?.allocation !== "global/allocation/protection_zone" || !conduite.rayon_protection) return;
+  const rayon = conduite.rayon_protection;
+  const proteges = [...monde.reseau.centres.filter((c) => !c.hs), ...monde.cibles.filter((c) => !c.conduite)].map((c) => c.geo);
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = COULEURS.conduite;
+  ctx.lineWidth = 1;
+  for (const geo of proteges) {
+    chemin_cercle(ctx, camera, geo, rayon, 96);
+    ctx.stroke();
+    const nord = ecran(camera, direct(geo, 0, rayon));
+    ctx.fillStyle = COULEURS.conduite;
+    ctx.textAlign = "center";
+    ctx.fillText(`${t("vue.reglages.rayon_protection")} ${Math.round(rayon / 1000)} km`, nord.x, nord.y - 4);
+    ctx.textAlign = "start";
+  }
+  ctx.setLineDash([]);
 }
 
 /** Tracer la couverture radar : le cercle de la couverture frontière, ou la portée de chaque radar placé. */

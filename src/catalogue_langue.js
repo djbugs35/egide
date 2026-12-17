@@ -52,7 +52,11 @@ const nom_carte = (id, repli) => dico.cartes[id]?.nom ?? repli ?? id;
  */
 export function traduire_index(chemin, contenu) {
   const nom = {"unites/index.json": nom_unite, "algos/index.json": nom_algo, "scenarios/index.json": nom_scenario, "cartes/index.json": nom_carte}[chemin];
-  if (nom && Array.isArray(contenu)) return contenu.map((e) => ({...e, nom: nom(e.id, e.nom)}));
+  if (nom && Array.isArray(contenu)) {
+    // Les entrées d'algorithmes portent l'aide de la fiche (description) : elle se traduit comme le nom.
+    const aide = chemin === "algos/index.json" ? (e) => (e.description !== undefined ? {...e, description: dico.algos[e.id]?.description ?? e.description} : e) : (e) => e;
+    return contenu.map((e) => aide({...e, nom: nom(e.id, e.nom)}));
+  }
   const carte = /^cartes\/(.+)\.json$/.exec(chemin)?.[1];
   return carte && dico.cartes[carte] && contenu && typeof contenu === "object" ? {...contenu, ...dico.cartes[carte]} : contenu;
 }

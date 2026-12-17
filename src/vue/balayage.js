@@ -5,6 +5,8 @@ import {REGLAGES, unite_reglage} from "./reglages.js";
 import {t} from "../i18n.js";
 
 // Réglages proposés au balayage, avec des valeurs de départ qui couvrent leur plage utile.
+// Une entrée objet porte elle-même ses chemins et son libellé : c'est le cas d'un réglage qui n'est
+// pas un curseur du panneau scénario (le ciblage du C2 est une case à cocher ; on le balaie en 0/1).
 const PROPOSITIONS = {
   avions_laser: "0, 10, 20, 30, 50, 75, 100",
   avions_ir: "0, 10, 20, 35, 50",
@@ -12,13 +14,18 @@ const PROPOSITIONS = {
   altitude_avions: "300, 1000, 2000, 3000, 5000",
   postes: "0, 50, 100, 200, 300, 400",
   concentration: "50, 100, 200, 300, 500, 1000",
+  leurres: "0, 50, 100, 200",
+  c2_cible: {valeurs: "0, 1", chemins: ["bleu.reseau.conduite_ciblee"], libelle: "vue.balayage.c2_cible"},
   eclatement: "0, 30, 60, 90, 120",
   vitesse_drones: "200, 400, 600, 800, 1000",
 };
 
 const reglage_de = (id) => REGLAGES.find((r) => r.id === id);
+const valeurs_de = (id) => (typeof PROPOSITIONS[id] === "string" ? PROPOSITIONS[id] : PROPOSITIONS[id].valeurs);
+const chemins_de = (id) => (typeof PROPOSITIONS[id] === "string" ? reglage_de(id).chemins : PROPOSITIONS[id].chemins);
 
 function libelle_reglage(id) {
+  if (typeof PROPOSITIONS[id] !== "string") return t(PROPOSITIONS[id].libelle);
   const reglage = reglage_de(id);
   return `${t(reglage.libelle)}${unite_reglage(reglage) ? ` (${unite_reglage(reglage)})` : ""}`;
 }
@@ -41,8 +48,8 @@ export function brancher_balayage(racine, courant, infobulle) {
   const courbes = racine.querySelector("[data-zone='courbes']");
   const table = racine.querySelector("[data-zone='table']");
   choix.innerHTML = Object.keys(PROPOSITIONS).map((id) => `<option value="${id}">${libelle_reglage(id)}</option>`).join("");
-  valeurs.value = PROPOSITIONS[choix.value];
-  choix.addEventListener("change", () => (valeurs.value = PROPOSITIONS[choix.value]));
+  valeurs.value = valeurs_de(choix.value);
+  choix.addEventListener("change", () => (valeurs.value = valeurs_de(choix.value)));
   let travailleur = null;
   bouton.addEventListener("click", () => {
     travailleur?.terminate();
@@ -64,7 +71,7 @@ export function brancher_balayage(racine, courant, infobulle) {
     });
     etat.textContent = t("vue.balayage.avancement", {n: 0, total: liste.length});
     const {brut, fichiers} = courant();
-    travailleur.postMessage({brut, fichiers, chemins: reglage_de(id).chemins, valeurs: liste, tirages: Number(tirages.value)});
+    travailleur.postMessage({brut, fichiers, chemins: chemins_de(id), valeurs: liste, tirages: Number(tirages.value)});
   });
 }
 
