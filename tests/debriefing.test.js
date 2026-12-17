@@ -41,6 +41,34 @@ test("sans défense, rien n'est intercepté, la note est E et aucune frappe n'es
   assert.equal(d.tireurs.length, 0);
 });
 
+test("les leurres ne comptent ni comme menaces ni comme frappes : ils sont rapportés à part", () => {
+  // Avant le fix, 100 leurres au large gonflaient menaces et frappes : la note plafonnait à E même avec
+  // une défense parfaite des drones à charge, et les barres de causes summaient moins de 100 % des frappes.
+  const d = debriefer(raid({...SANS_DEFENSE, "rouge.leurres_nombre": 100}));
+  assert.equal(d.menaces, 200);
+  assert.equal(d.frappes, 200);
+  assert.equal(d.interceptees + d.frappes, d.menaces);
+  assert.equal(d.note, "E");
+  assert.deepEqual(d.leurres, {abattus: 0, parvenus: 100});
+});
+
+test("une défense parfaite des drones à charge est notée A, leurres passés rapportés à part", () => {
+  const monde = {
+    drones: [
+      {id: 0, vivant: false, arrive: false, leurre: false, cible: 0, detection: 0, connu: 0},
+      {id: 1, vivant: false, arrive: false, leurre: true, cible: 0, detection: 0, connu: 0},
+      {id: 2, vivant: true, arrive: true, leurre: true, survole: true, cible: 1},
+    ],
+    cibles: [{conduite: false}, {conduite: false}],
+    postes: [], avions: [], reseau: {radars: []}, evenements: [], scenario: {avions: [], sol: {munitions: 0}}, t: 100,
+  };
+  const d = debriefer(monde);
+  assert.equal(d.menaces, 1);
+  assert.equal(d.note, "A");
+  assert.equal(d.frappes, 0);
+  assert.deepEqual(d.leurres, {abattus: 1, parvenus: 1});
+});
+
 test("radars en panne dès le départ : toutes les frappes sont non détectées et chaque radar est signalé muet", () => {
   const pannes = Array.from({length: 10}, (_, i) => ({t_s: 0, element: `radar:${i}`, duree_s: null}));
   const d = debriefer(raid({...SANS_DEFENSE, "bleu.reseau.pannes": pannes}));

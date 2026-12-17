@@ -45,6 +45,19 @@ test("résolution : surcharges appliquées, unités SI, flotte hétérogène", (
   assert.deepEqual(s.avions.slice(2).map((g) => [g.type_vecteur, g.nombre]), [["drone_arme", 0], ["kamikaze", 0], ["brouilleur", 0]]);
   assert.equal(s.avions[0].altitude, 1000);
 });
+test("résolution : vol en paire, écart réglé en kilomètres résolu en mètres (SI)", () => {
+  const s = scenario({"bleu.avions.0.paires": true, "bleu.avions.0.ecart_paire_km": 2});
+  assert.equal(s.avions[0].paires, true);
+  assert.equal(s.avions[0].ecart_paire_m, 2000);
+  assert.equal(s.avions[1].paires, false);
+  assert.equal(s.avions[1].ecart_paire_m, 1000, "défaut : 1 km");
+});
+
+test("résolution : leurres — nombre lu, défaut zéro", () => {
+  assert.equal(scenario({"rouge.leurres_nombre": 7}).rouge.leurres_nombre, 7);
+  assert.equal(scenario().rouge.leurres_nombre, 0);
+});
+
 test("résolution : tactique inconnue refusée", () => {
   assert.throws(() => scenario({"rouge.tactique": "zigzag"}), ScenarioInvalide);
 });

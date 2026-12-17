@@ -98,7 +98,64 @@ async function completer_registre(scenario) {
 const contexte_reglages = () => ({
   valeur: (chemin) => valeur_effective(brut_courant(), etat.fichiers, chemin),
   aide: (chemin) => aide_chemin(brut_courant(), etat.fichiers, chemin),
+  // Le rayon de protection ne sert qu'à l'allocation « protection de zone » : grisé ailleurs.
+  actif: (id) => id !== "rayon_protection" || brut_courant().bleu.conduite?.allocation === "global/allocation/protection_zone",
 });
+
+// Section « Aircraft » du tiroir Scénario : la logique d'affectation (MODELE § 8.3) et le vol en paire
+// (MODELE § 8.4), sous les curseurs. Le libellé du choix est sur sa propre ligne, la liste en dessous.
+const controles_secteur_avions = [
+  {
+    section: "vue.reglages.section_avions",
+    creer: (groupe, surChangement) => {
+      const bloc = document.createElement("label");
+      bloc.className = "reglage choix";
+      bloc.title = t("page.scenario.allocation.title");
+      bloc.innerHTML = `<span class="libelle">${t("page.scenario.allocation.texte")}</span><select name="allocation" aria-label="${t("page.scenario.allocation.aria_label")}"></select>`;
+      const choix = bloc.querySelector("select");
+      choix.addEventListener("change", () => {
+        surChangement({"bleu.conduite.allocation": choix.value});
+        etat.afficher_reglages(contexte_reglages());
+      });
+      return bloc;
+    },
+    rafraichir: (element) => {
+      // Un algorithme privé, absent des choix, ne doit pas faire croire que le premier choix est actif.
+      const allocation = brut_courant().bleu.conduite?.allocation;
+      if (element.querySelector(`[value='${allocation}']`)) element.querySelector("select").value = allocation;
+    },
+  },
+  {
+    section: "vue.reglages.section_avions",
+    creer: (groupe, surChangement) => {
+      const etiquette = document.createElement("label");
+      etiquette.className = "interrupteur";
+      etiquette.title = t("page.scenario.avions_paires.title");
+      etiquette.innerHTML = `<input type="checkbox" name="avions_paires"><span>${t("page.scenario.avions_paires.texte")}</span>`;
+      // Vol en paire (2 par 2) : la case règle tous les groupes d'avions du scénario.
+      etiquette.querySelector("input").addEventListener("change", (e) =>
+        surChangement(Object.fromEntries(brut_courant().bleu.avions.map((g, i) => [`bleu.avions.${i}.paires`, e.target.checked]))));
+      return etiquette;
+    },
+    rafraichir: (element) => {
+      element.querySelector("input").checked = brut_courant().bleu.avions.some((g) => g.paires);
+    },
+  },
+  {
+    section: "vue.reglages.section_avions",
+    creer: (groupe, surChangement) => {
+      const etiquette = document.createElement("label");
+      etiquette.className = "interrupteur";
+      etiquette.title = t("page.scenario.avions_zones_tir.title");
+      etiquette.innerHTML = `<input type="checkbox" name="avions_zones_tir"><span>${t("page.scenario.avions_zones_tir.texte")}</span>`;
+      etiquette.querySelector("input").addEventListener("change", (e) => surChangement({"bleu.conduite.avions_hors_zones_tir": e.target.checked}));
+      return etiquette;
+    },
+    rafraichir: (element) => {
+      element.querySelector("input").checked = Boolean(brut_courant().bleu.conduite?.avions_hors_zones_tir);
+    },
+  },
+];
 
 async function charger() {
   const enLecture = etat.lecteur?.enLecture ?? false;
@@ -222,7 +279,7 @@ function rafraichir_fiche() {
 /** Rendre le HTML d'un contrôle de fiche, repéré par sa fiche `i` et son rang `j`. */
 function controle_html(c, i, j) {
   const repere = `data-fiche="${i}" data-controle="${j}"`;
-  const option = (o) => `<option value="${echapper_html(o.valeur)}" ${o.valeur === c.valeur ? "selected" : ""}>${echapper_html(sans_mention(o.libelle))}</option>`;
+  const option = (o) => `<option value="${echapper_html(o.valeur)}" ${o.valeur === c.valeur ? "selected" : ""}${o.titre ? ` title="${echapper_html(o.titre)}"` : ""}>${echapper_html(sans_mention(o.libelle))}</option>`;
   if (c.type === "choix") return `<label>${c.libelle}<select ${repere}>${c.options.map(option).join("")}</select></label>`;
   if (c.type === "nombre") return `<label>${c.libelle}<input type="number" ${repere} value="${c.valeur}" min="${c.min}" step="${c.pas}"></label>`;
   if (c.type === "texte") return `<label>${c.libelle}<input ${repere} value="${echapper_html(c.valeur)}"></label>`;
@@ -838,6 +895,8 @@ async function remplir_moyens() {
   choix.addEventListener("change", () => preparer_unite(choix.value));
   const terrains = index.filter((u) => u.famille === "terrains" && !u.base);
   $("[name='terrain']").insertAdjacentHTML("beforeend", terrains.map((u) => `<option value="${u.id}">${u.nom}</option>`).join(""));
+  // Les algorithmes d'allocation publics, noms et aide traduits (lire_json applique traduire_index) ; l'aide se lit au survol du choix.
+  $("[name='allocation']").insertAdjacentHTML("beforeend", etat.index_algos.filter((a) => a.role === "allocation").map((a) => `<option value="${a.id}"${a.description ? ` title="${echapper_html(a.description)}"` : ""}>${a.nom}</option>`).join(""));
 }
 
 async function demarrer() {
@@ -850,7 +909,7 @@ async function demarrer() {
   brancher_reglages_carte();
   preparer_carte();
   etat.base = en_v2(await lire_json("scenarios/reference.json"));
-  etat.afficher_reglages = construire_reglages($("#reglages"), modifier);
+  etat.afficher_reglages = construire_reglages($("#reglages"), modifier, controles_secteur_avions);
   brancher_transport();
   brancher_scope();
   brancher_editeur();

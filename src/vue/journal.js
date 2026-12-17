@@ -64,6 +64,9 @@ function ligne(monde, e) {
       return {famille: "tir", texte: t(cle, {qui, drone: e.drone + 1, pk: format_decimal(e.pk), esquive, issue: t(e.detruit ? "vue.journal.detruit" : "vue.journal.manque")}), cible: {type: "drone", id: e.drone}};
     }
     case "impact": return {famille: "tir", texte: t("vue.journal.frappe", {cible: monde.cibles[e.cible]?.conduite ? t("vue.journal.le_cdc") : `C${e.cible + 1}`}), cible: {type: "cible", id: e.cible}};
+    case "leurre": return e.cible === null
+      ? {famille: "tir", texte: t("vue.journal.leurre_plan"), cible: {type: "drone", id: e.drone}}
+      : {famille: "tir", texte: t("vue.journal.leurre_survole", {cible: monde.cibles[e.cible]?.conduite ? t("vue.journal.le_cdc") : `C${e.cible + 1}`}), cible: {type: "cible", id: e.cible}};
     case "ordre": return {famille: "autre", texte: e.avions.length ? t("vue.journal.ordre", {n: e.avions.length, avions: e.avions.map((a) => a + 1).join(", ")}) : t("vue.journal.ordre_aucun"), cible: e.avions.length ? {type: "avion", id: e.avions[0]} : null};
     case "panne": return {famille: "autre", texte: t("vue.journal.cdc_detruit"), cible: {type: "conduite", id: 0}};
     case "incident": return {famille: "autre", texte: recit_incident(monde, e), cible: e.element.startsWith("radar:") ? {type: "radar", id: Number(e.element.slice(6))} : null};

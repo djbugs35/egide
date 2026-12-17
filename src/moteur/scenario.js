@@ -22,6 +22,11 @@ export const DEFAUTS_REACTION = {
   reaction_allongement_max: 0.3, reaction_seuil_gain: 0.2, reaction_reaffectations_max: 1, reaction_detours_max: 2,
   reaction_esquive_reduction: 0.3, reaction_esquive_perte_vitesse: 0.3,
 };
+// Les leurres (dummies) partent de zéro : un scénario sans la clé n'en envoie pas.
+export const DEFAUTS_LEURRES = {leurres_nombre: 0};
+// Les zones de tir amies sont éteintes par défaut et le rayon de protection des C2 est posé à 15 km :
+// un scénario écrit avant les clés se résout inchangé.
+export const DEFAUTS_CONDUITE = {avions_hors_zones_tir: false, rayon_protection_km: 15};
 
 /** Rendre l'identifiant de l'algorithme de réaction (nom court ou identifiant complet), ou null. */
 export const algo_reaction = (reaction) => (reaction ? REACTIONS[reaction] ?? reaction : null);
@@ -103,7 +108,17 @@ function resoudre_groupes(groupes, fichiers, cibles_nombre) {
   return (groupes ?? []).map(({unite, surcharges, ...reglages}) => {
     const modele = unite_si(unite, fichiers, surcharges);
     if (!(reglages.cible >= 0 && reglages.cible < cibles_nombre)) throw new ScenarioInvalide(`groupe ${unite} : cible ${reglages.cible} inexistante`);
-    return {id: modele.id, nom: modele.nom, ser_m2: modele.ser_m2 ?? null, instant: 0, trajectoire: "croisiere", apogee: 0, ...convertir_objet(reglages)};
+    // Comme l'essaim, le groupe part des propriétés de son unité (MODELE § 27) : sans ce repli, un groupe
+    // sans vitesse_kmh fait des pas NaN (raid gelé au plafond des 7 200 s) et sans altitude_m des ECEF NaN
+    // (crash géodésique « points quasi antipodaux ») en détection. Les unités sans vitesse au sol (avions)
+    // exigent une vitesse_kmh explicite.
+    const reglagesSi = convertir_objet(reglages);
+    if (reglagesSi.vitesse === undefined) {
+      if (modele.vitesse === undefined) throw new ScenarioInvalide(`groupe ${unite} : vitesse_kmh requise, l'unité n'a pas de vitesse`);
+      reglagesSi.vitesse = modele.vitesse;
+    }
+    if (reglagesSi.altitude === undefined) reglagesSi.altitude = modele.altitude_croisiere ?? 0;
+    return {id: modele.id, nom: modele.nom, ser_m2: modele.ser_m2 ?? null, instant: 0, trajectoire: "croisiere", apogee: 0, ...reglagesSi};
   });
 }
 
@@ -111,7 +126,12 @@ function resoudre_avions(groupes, fichiers) {
   return groupes.map((groupe) => {
     const avion = unite_si(groupe.unite, fichiers, groupe.surcharges);
     const arme = unite_si(avion.emport, fichiers, groupe.surcharges_emport);
-    return {...avion, nombre: groupe.nombre, altitude: groupe.altitude_m, orbites_placees: vers_geo(groupe.orbites_placees, groupe.altitude_m), arme};
+    return {
+      ...avion, nombre: groupe.nombre, altitude: groupe.altitude_m,
+      // Vol en paire (2 par 2) : écart latéral entre les deux avions d'une paire, résolu en mètres (SI).
+      paires: groupe.paires ?? false, ecart_paire_m: (groupe.ecart_paire_km ?? 1) * 1000,
+      orbites_placees: vers_geo(groupe.orbites_placees, groupe.altitude_m), arme,
+    };
   });
 }
 
@@ -214,7 +234,7 @@ export function resoudre_scenario(brutDonne, fichiers) {
         terrain: terrain ? unite_si(terrain, fichiers) : null,
       },
       rouge: {
-        ...drone, altitude: drone.altitude_croisiere, ...convertir_objet({...DEFAUTS_REACTION, ...reglagesRouge}),
+        ...drone, altitude: drone.altitude_croisiere, ...convertir_objet({...DEFAUTS_LEURRES, ...DEFAUTS_REACTION, ...reglagesRouge}),
         plan_de_vol: vers_geo(plan, drone.altitude_croisiere), comportement: algo_tactique(rouge.tactique),
         reaction: algo_reaction(rouge.reaction),
         groupes: resoudre_groupes(groupes, fichiers, Math.max(reglagesTheatre.cibles_nombre, ciblesPlacees.length)),
@@ -222,7 +242,7 @@ export function resoudre_scenario(brutDonne, fichiers) {
       avions: resoudre_avions(bleu.avions, fichiers),
       sol: resoudre_sol(bleu.sol, fichiers),
       radar: resoudre_radar(bleu.radar, fichiers),
-      conduite: convertir_objet(bleu.conduite),
+      conduite: convertir_objet({...DEFAUTS_CONDUITE, ...bleu.conduite}),
       reseau: resoudre_reseau(bleu.reseau, reglagesTheatre, bleu.avions.length, fichiers),
       // Ordres triés par instant : le moteur les applique dans l'ordre, sans revenir en arrière.
       ordres: (bleu.ordres ?? []).map((o) => ({t: o.t_s, avions: o.avions, point: geo_deg(o.lat_deg, o.lon_deg, 0)})).sort((a, b) => a.t - b.t),

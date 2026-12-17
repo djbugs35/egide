@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {mener_campagne} from "../src/moteur/campagne.js";
-import {inverse} from "../src/moteur/geodesie.js";
+import {distance_oblique, inverse, vers_ecef} from "../src/moteur/geodesie.js";
 import {avancer_monde, bilan, creer_monde, simuler} from "../src/moteur/monde.js";
 import {modifier_scenario} from "../src/moteur/scenario.js";
 import {FICHIERS, REFERENCE, REGISTRE, scenario} from "./aide_scenario.js";
@@ -106,6 +106,109 @@ test("zones : appartenance juste pour un carré de 1° autour du centre, dans le
   assert.equal(contient(zone, vers_ecef(geo_deg(47, 2.5, 100))), true);
   assert.equal(contient(zone, vers_ecef(geo_deg(47.5, 2.5, 100))), false);
   assert.equal(contient(zone, vers_ecef(geo_deg(47, 3.3, 100))), false);
+});
+
+test("paires : les deux avions d'une paire partent d'un même point nominal, à l'écart réglé", () => {
+  const monde = creer_monde(scenario({...SANS_DEFENSE, "bleu.avions.0.nombre": 2, "bleu.avions.0.paires": true}), {registre: REGISTRE});
+  const [a, b] = monde.avions;
+  assert.equal(a.geo.alt, 1000);
+  assert.ok(Math.abs(a.decal_paire - b.decal_paire) === 1000, `décalages ${a.decal_paire} / ${b.decal_paire}`);
+  assert.ok(Math.abs(distance_oblique(a.ecef, b.ecef) - 1000) <= 1, `écart ${distance_oblique(a.ecef, b.ecef)} m`);
+});
+
+test("paires : une orbite dessinée reste telle quelle, le compagnon aléatoire prend tout l'écart", () => {
+  const monde = creer_monde(scenario({
+    ...SANS_DEFENSE, "bleu.avions.0.nombre": 2, "bleu.avions.0.paires": true,
+    "bleu.avions.0.orbites_placees": [{lat_deg: 47.3, lon_deg: 2.4}],
+  }), {registre: REGISTRE});
+  const [a, b] = monde.avions;
+  assert.ok(Math.abs(a.orbite.lon - (2.4 * Math.PI) / 180) < 1e-12, "l'orbite dessinée n'est pas décalée");
+  assert.ok(Math.abs(distance_oblique(a.ecef, b.ecef) - 1000) <= 1, `écart ${distance_oblique(a.ecef, b.ecef)} m`);
+});
+
+test("paires : les points de ralliement sont décalés du même écart, le transit est parallèle", () => {
+  const ordre = {t_s: 300, avions: [0, 1], lat_deg: 47.9, lon_deg: 1.2};
+  const s = scenario({...PETIT, "bleu.avions.0.nombre": 2, "bleu.avions.0.paires": true, "bleu.ordres": [ordre]});
+  const monde = creer_monde(s, {registre: REGISTRE});
+  while (monde.t < 300) avancer_monde(monde);
+  const [a, b] = monde.avions;
+  assert.ok(a.ordre && b.ordre, "les deux avions reçoivent l'ordre");
+  assert.ok(a.point && b.point, "le point de ralliement est fixé");
+  // Le départ, c'est les orbites : à t = 300 s, les deux avions ont déjà chacun suivi leur mission.
+  const ecartAuDepart = distance_oblique(vers_ecef(a.orbite), vers_ecef(b.orbite));
+  const ecartAuBut = distance_oblique(vers_ecef(a.point), vers_ecef(b.point));
+  assert.ok(Math.abs(ecartAuBut - 1000) <= 5, `écart au but ${ecartAuBut} m`);
+  assert.ok(Math.abs(ecartAuBut - ecartAuDepart) <= 5, "l'écart est le même au départ et au but");
+});
+
+test("zones de tir : un point d'ordre dans une bulle de poste est repoussé juste hors de la zone", () => {
+  const s = scenario({
+    ...PETIT,
+    "theatre.cibles_placees": [{lat_deg: 47.0, lon_deg: 2.0}], "theatre.cibles_nombre": 1,
+    "bleu.conduite.avions_hors_zones_tir": true,
+    "bleu.ordres": [{t_s: 0, avions: [0], lat_deg: 47.0, lon_deg: 2.0}],
+  });
+  const monde = creer_monde(s, {registre: REGISTRE});
+  avancer_monde(monde);
+  const avion = monde.avions[0];
+  const poste = monde.postes[0];
+  assert.ok(avion.ordre, "l'avion reçoit l'ordre");
+  const d = inverse(avion.point, poste.geo).distance;
+  assert.ok(d >= poste.enveloppe, `le point est hors de la bulle (${d} m)`);
+  assert.ok(Math.abs(d - (poste.enveloppe + 500)) <= 2, `le point est juste hors de la bulle (${d} m)`);
+});
+
+test("zones de tir : sans la case cochée, l'évitement est éteint même en « protection de zone »", () => {
+  const s = scenario({
+    ...PETIT,
+    "theatre.cibles_placees": [{lat_deg: 47.0, lon_deg: 2.0}], "theatre.cibles_nombre": 1,
+    "bleu.conduite.allocation": "global/allocation/protection_zone",
+    "bleu.avions.0.orbites_placees": [{lat_deg: 47.3, lon_deg: 2.0}],
+    "bleu.ordres": [{t_s: 0, avions: [0], lat_deg: 46.7, lon_deg: 2.0}],
+  });
+  const monde = creer_monde(s, {registre: REGISTRE});
+  avancer_monde(monde);
+  const avion = monde.avions[0];
+  assert.equal(avion.route.length, 1, "la route reste la ligne directe");
+  assert.ok(inverse(avion.point, {lat: 46.7 * Math.PI / 180, lon: 2.0 * Math.PI / 180}).distance < 100, "le point est inchangé");
+});
+
+test("zones de tir : le transit contourne une zone traversée, à 1,3 fois son rayon", () => {
+  const s = scenario({
+    ...PETIT,
+    "theatre.cibles_placees": [{lat_deg: 47.0, lon_deg: 2.0}], "theatre.cibles_nombre": 1,
+    "bleu.avions.0.orbites_placees": [{lat_deg: 47.3, lon_deg: 2.0}],
+    "bleu.conduite.avions_hors_zones_tir": true,
+    "bleu.ordres": [{t_s: 0, avions: [0], lat_deg: 46.7, lon_deg: 2.0}],
+  });
+  const monde = creer_monde(s, {registre: REGISTRE});
+  avancer_monde(monde);
+  const avion = monde.avions[0];
+  const poste = monde.postes[0];
+  assert.equal(avion.route.length, 2, "un point de contournement est inséré avant le but");
+  assert.ok(inverse(avion.point, {lat: 46.7 * Math.PI / 180, lon: 2.0 * Math.PI / 180}).distance < 100, "le but n'est pas dans une zone : inchangé");
+  const detour = avion.route[0].geo;
+  const d = inverse(detour, poste.geo).distance;
+  assert.ok(Math.abs(d - 1.3 * poste.enveloppe) <= 0.05 * poste.enveloppe, `contournement à ${d} m du poste`);
+});
+
+test("zones de tir : sans l'option, la route reste directe et le point est inchangé", () => {
+  const s = scenario({
+    ...PETIT,
+    "theatre.cibles_placees": [{lat_deg: 47.0, lon_deg: 2.0}], "theatre.cibles_nombre": 1,
+    "bleu.avions.0.orbites_placees": [{lat_deg: 47.3, lon_deg: 2.0}],
+    "bleu.ordres": [{t_s: 0, avions: [0], lat_deg: 46.7, lon_deg: 2.0}],
+  });
+  const monde = creer_monde(s, {registre: REGISTRE});
+  avancer_monde(monde);
+  const avion = monde.avions[0];
+  assert.equal(avion.route.length, 1, "la route est la ligne directe");
+  assert.ok(inverse(avion.point, {lat: 46.7 * Math.PI / 180, lon: 2.0 * Math.PI / 180}).distance < 100, "le point est inchangé");
+});
+
+test("zones de tir : le raid de référence se déroule de bout en bout avec l'option active", () => {
+  const resultat = bilan(simuler(scenario({...PETIT, "bleu.conduite.avions_hors_zones_tir": true}), {registre: REGISTRE, journal: false}));
+  assert.equal(resultat.fuites + resultat.detruits_air + resultat.detruits_sol, 200);
 });
 
 test("ordres : à l'instant dit, les avions cités rallient le point, puis la conduite les reprend ; rejeu identique", () => {
@@ -285,4 +388,11 @@ test("drones défensifs : sans eux, le bilan garde sa forme ; armés, intercepte
   assert.ok(bb.neutralises_brouillage > 0 && bb.tirs_air === 0, "un brouilleur neutralise sans tirer");
   assert.equal(brouilles.evenements.filter((e) => e.type === "brouillage").length, bb.neutralises_brouillage);
   assert.ok(brouilles.evenements.filter((e) => e.type === "brouillage").every((e) => inverse(e.de, e.vers).distance <= 3_100));
+});
+
+test("protection de zone : des drones qui visent le CDC déclenchent l'envoi des avions et des pertes air", () => {
+  // Dix drones au plus par cible : les cibles, CDC compris, sont toutes visées.
+  const monde = simuler(scenario({...PETIT, "rouge.concentration_max": 10, "bleu.conduite.allocation": "global/allocation/protection_zone", "bleu.reseau.conduite_ciblee": true}), {registre: REGISTRE});
+  assert.ok(monde.evenements.some((e) => e.type === "mission"), "la conduite a affecté des missions");
+  assert.ok(bilan(monde).detruits_air > 0, "l'aviation a détruit des drones menaçant le CDC");
 });

@@ -80,11 +80,11 @@ function inspection_drone(drone, monde) {
   const {rouge} = monde.scenario;
   const {tirs, survie, detruit_par: fatal} = tirs_subis(monde, drone.id);
   const etat = !drone.vivant ? t(fatal?.couche === "air" ? "vue.insp.detruit_air" : "vue.insp.detruit_sol", {t: format_duree(fatal?.t ?? monde.t)})
-    : drone.arrive ? t("vue.insp.a_frappe") : monde.t < drone.depart ? t("vue.insp.part_a", {t: format_duree(drone.depart)}) : t("vue.insp.en_vol");
+    : drone.arrive ? t(drone.leurre ? (drone.plan ? "vue.insp.plan_fin" : "vue.insp.survole") : "vue.insp.a_frappe") : monde.t < drone.depart ? t("vue.insp.part_a", {t: format_duree(drone.depart)}) : t("vue.insp.en_vol");
   const restant = drone.vivant && !drone.arrive
     ? drone.route.reduce((somme, point, i) => somme + inverse(i ? drone.route[i - 1].geo : drone.geo, point.geo).distance, 0) : 0;
   const detail = tirs.map((tir) => `<li>${t(tir.couche === "air" ? "vue.insp.tir_air" : "vue.insp.tir_sol", {t: format_duree(tir.t), pk: format_decimal(tir.pk)})}${tir.esquive ? ` ${t("vue.insp.esquive", {f: format_decimal(1 - tir.esquive)})}` : ""} — ${tir.detruit ? `<b>${t("vue.journal.detruit")}</b>` : t("vue.journal.manque")}</li>`).join("");
-  return `<h3>${t("vue.infobulle.drone", {n: drone.id + 1, cible: drone.cible + 1})}</h3>
+  return `<h3>${t(drone.leurre ? (drone.plan ? "vue.infobulle.leurre_plan" : "vue.infobulle.leurre") : "vue.infobulle.drone", {n: drone.id + 1, cible: drone.cible + 1})}</h3>
     <p>${lien_fiche("unite", rouge.id, rouge.nom)} ${fidelite(rouge.fidelite)}</p>
     <table>${[
       ligne("vue.insp.etat", etat),

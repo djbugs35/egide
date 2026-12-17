@@ -2,90 +2,112 @@
   {
     "id": "global/allocation/densite_pistes",
     "nom": "Densité des pistes, interception analytique",
+    "description": "Chaque avion libre est envoyé au point d'interception le plus rentable : effectif de la piste divisé par les avions déjà envoyés au même endroit. L'interception est le plus petit délai où l'avion, en ligne droite, arrive à portée de la piste extrapolée.",
     "role": "allocation",
     "fidelite": "notionnel"
   },
   {
     "id": "global/allocation/plus_proche",
     "nom": "Piste la plus proche",
+    "description": "Chaque avion libre est envoyé sur la position actuelle de la piste la plus proche de lui, sans extrapoler sa route ni tenir compte des autres avions.",
+    "role": "allocation",
+    "fidelite": "notionnel"
+  },
+  {
+    "id": "global/allocation/protection_zone",
+    "nom": "Protection de zone (C2 et cibles)",
+    "description": "Chaque avion protège le C2 ou la cible la plus proche de son orbite : il tient sa position tant qu'aucune piste ne menace ce point — menace : son extrapolation rectiligne passe à moins du rayon de protection — et part alors intercepter, au point d'interception analytique, la menace dont l'approche la plus proche du point protégé est la plus proche dans le temps. Déconfliction : une piste n'est affectée qu'à un seul avion par point protégé, dans l'ordre d'urgence ; un avion non retenu tient sa position.",
     "role": "allocation",
     "fidelite": "notionnel"
   },
   {
     "id": "global/comportement/essaim_direct",
     "nom": "Essaim en groupes directs",
+    "description": "Chaque groupe arrive d'un cap tiré au hasard, en vague serrée, et vole droit sur sa cible.",
     "role": "comportement",
     "fidelite": "notionnel"
   },
   {
     "id": "global/comportement/essaim_disperse",
     "nom": "Essaim dispersé",
+    "description": "Chaque drone vient seul, d'un cap qui lui est propre, avec un départ tiré dans une fenêtre d'étalement.",
     "role": "comportement",
     "fidelite": "notionnel"
   },
   {
     "id": "global/comportement/essaim_fourmi",
     "nom": "Essaim fourmi (couloir puis éclatement)",
+    "description": "Tout l'essaim entre par un même couloir étroit, en colonne, jusqu'à un point d'éclatement d'où chaque drone rejoint sa cible.",
     "role": "comportement",
     "fidelite": "notionnel"
   },
   {
     "id": "global/comportement/plan_de_vol",
     "nom": "Plan de vol",
+    "description": "Tout l'essaim suit les points de passage dessinés, en colonne d'une largeur donnée ; après le dernier point, chaque drone rejoint sa cible.",
     "role": "comportement",
     "fidelite": "notionnel"
   },
   {
     "id": "global/detection/couverture_frontiere",
     "nom": "Couverture continue à la frontière",
+    "description": "Des radars jalonnent la frontière : un drone est vu dès qu'il est à moins de l'horizon radar de la zone, mesuré au sol depuis le centre.",
     "role": "detection",
     "fidelite": "notionnel"
   },
   {
     "id": "global/detection/sites_radar",
     "nom": "Radars placés",
+    "description": "Chaque radar est un site placé sur la carte ; un drone est vu dès qu'il entre dans la portée d'au moins l'un d'eux (distance oblique).",
     "role": "detection",
     "fidelite": "notionnel"
   },
   {
     "id": "global/mouvement/balistique",
     "nom": "Arc balistique",
+    "description": "Le mobile suit la géodésique du départ à la cible à vitesse au sol constante, à l'altitude d'une parabole dont le sommet est au milieu du trajet.",
     "role": "mouvement",
     "fidelite": "notionnel"
   },
   {
     "id": "global/mouvement/croisiere_geodesique",
     "nom": "Croisière géodésique",
+    "description": "Le mobile avance horizontalement vers le prochain point de route, à altitude constante ; la direction est recalculée à chaque pas dans le plan tangent, ce qui suit la géodésique.",
     "role": "mouvement",
     "fidelite": "cinematique"
   },
   {
     "id": "global/pistage/cellules",
     "nom": "Pistes par cellules",
+    "description": "Les drones détectés sont regroupés par cellules cubiques de 5 km de l'espace géocentrique ; chaque cellule occupée devient une piste pondérée par son effectif.",
     "role": "pistage",
     "fidelite": "notionnel"
   },
   {
     "id": "global/reaction/essaim_adaptatif",
     "nom": "Essaim adaptatif (pertes partagées)",
+    "description": "Chaque drone apprend par le réseau maillé de l'essaim où ses semblables tombent et où ils frappent : il quitte une cible qui tue pour une cible qui laisse passer, contourne les foyers de pertes sur sa route et manœuvre quand une roquette le vise.",
     "role": "reaction",
     "fidelite": "notionnel"
   },
   {
     "id": "global/tir/guidage_laser_semi_actif",
     "nom": "Guidage laser semi-actif",
+    "description": "Le tireur désigne la cible jusqu'à l'impact : il ne peut pas tirer de nouveau pendant la désignation.",
     "role": "tir",
     "fidelite": "notionnel"
   },
   {
     "id": "global/tir/tire_et_oublie",
     "nom": "Tire et oublie",
+    "description": "L'arme se guide seule après le départ : le tireur peut tirer de nouveau après sa cadence, et le temps de vol vaut la distance sur la vitesse moyenne.",
     "role": "tir",
     "fidelite": "notionnel"
   },
   {
     "id": "global/tir_sol/cadence_par_passage",
     "nom": "Cadence par passage",
+    "description": "Un drone traverse la bulle du poste en portée / vitesse secondes ; le poste doit y loger ses engagements par passage.",
     "role": "tir_sol",
     "fidelite": "notionnel"
   }

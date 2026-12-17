@@ -99,8 +99,16 @@ label:has(input:focus-visible) { outline: 2px solid var(--texte); outline-offset
 .reglage input { grid-column: 1 / -1; }
 .reglage output { color: var(--texte); font-weight: 600; }
 .reglage .libelle { color: var(--texte-secondaire); }
+.reglage.desactive { opacity: 0.4; }
+/* Un choix (liste déroulante) : le libellé sur sa ligne, la liste en dessous, pleine largeur du tiroir. */
+.reglage.choix select { grid-column: 1 / -1; inline-size: 100%; }
+/* Rien dans le tiroir ne déborde en largeur : le tiroir ne défile que verticalement. */
+.tiroir > :is(label, details) { min-inline-size: 0; }
+.tiroir select { max-inline-size: 100%; }
 .interrupteur { display: flex; gap: 8px; align-items: center; padding-block: 8px 0; font-size: 13px; cursor: pointer; }
 .prereglages { display: grid; gap: 8px; padding-block: 12px 0; }
+/* Les listes de scénarios et de réglages s'élargissent au nom le plus long : on les contraint au tiroir. */
+.prereglages :is(select, input) { min-inline-size: 0; inline-size: 100%; }
 .reglages-carte { display: grid; gap: 4px; font-size: 13px; }
 .reglages-carte h3 { margin-block-start: 4px; }
 .reglages-carte label, .calque { display: flex; gap: 8px; align-items: center; cursor: pointer; padding-block: 2px; font-size: 13px; }

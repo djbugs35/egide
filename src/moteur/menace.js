@@ -1,7 +1,7 @@
 // L'essaim : répartition sur les cibles (MODELE § 6.1), puis comportement et mouvement délégués aux algorithmes
 // désignés par le scénario (rouge.tactique) et par l'unité de drone (algos.mouvement).
 import {algo, MOUVEMENT_GROUPE} from "./algos.js";
-import {cap_vers, inverse, vers_ecef} from "./geodesie.js";
+import {cap_vers, depuis_ecef, inverse, vers_ecef} from "./geodesie.js";
 import {melanger} from "./hasard.js";
 import {OUTILS} from "./outils.js";
 import {effet_esquive} from "./reaction.js";
@@ -9,15 +9,17 @@ import {connu_du_centre, radar_le_plus_proche, radars_voyants} from "./reseau.js
 import {est_actif, journaliser} from "./tir.js";
 
 /**
- * Rendre l'indice de cible de chaque drone : au plus `concentration_max` par cible (MODELE § 6.1). `nombreCibles` :
- * cibles du monde, centre de conduite visé compris (MODELE § 15.4).
+ * Rendre l'indice de cible de chaque drone d'un corps de `rouge.nombre` : au plus `concentration_max` par cible
+ * (MODELE § 6.1). `nombreCibles` : cibles du monde, centre de conduite visé compris (MODELE § 15.4).
  */
-export function repartir_drones(scenario, hasard, nombreCibles = scenario.theatre.cibles_nombre) {
-  const {rouge} = scenario;
+export function repartir_drones(rouge, hasard, nombreCibles) {
   const groupes = Math.min(nombreCibles, Math.ceil(rouge.nombre / rouge.concentration_max));
   const visees = melanger([...Array(nombreCibles).keys()], hasard).slice(0, groupes);
   return Array.from({length: rouge.nombre}, (_, i) => visees[i % groupes]);
 }
+
+/** Rendre les compteurs des leurres à ajouter au bilan : vide s'il n'y en a pas (bilan d'avant inchangé). */
+export const compteurs_leurres = (scenario) => (scenario.rouge.leurres_nombre ? {leurres_detruits: 0, leurres_parvenus: 0} : {});
 
 /**
  * Rendre les drones de l'essaim, placés à `rayonApparition` m du centre par l'algorithme de comportement.
@@ -32,7 +34,7 @@ export function creer_drones(scenario, registre, cibles, hasard, rayonApparition
     caps: cibles.map(() => hasard.uniforme(0, 2 * Math.PI)),
     cap_commun: hasard.uniforme(0, 2 * Math.PI),
   };
-  const essaim = repartir_drones(scenario, hasard, cibles.length).map((cible, id) => {
+  const essaim = repartir_drones(rouge, hasard, cibles.length).map((cible, id) => {
     const {position, route, depart} = comportement.planifier_drone(contexte, cible, hasard, OUTILS);
     const geo = {...position, alt: rouge.altitude};
     // Chaque point de route garde son ECEF à l'altitude du drone : un pas ne coûte qu'un changement de repère.
@@ -42,11 +44,16 @@ export function creer_drones(scenario, registre, cibles, hasard, rayonApparition
       geo, ecef: vers_ecef(geo), vitesse: {x: 0, y: 0, z: 0},
     };
   });
-  return [...essaim, ...creer_groupes(rouge, cibles, essaim.length)];
+  const groupes = creer_groupes(rouge, cibles, essaim.length);
+  // Les leurres partent après l'essaim et les groupes : leurs tirages ne déplacent ni l'un ni l'autre.
+  return [...essaim, ...groupes, ...creer_leurres(rouge, comportement, cibles, hasard, contexte, essaim.length + groupes.length)];
 }
 
 // Écart en latitude entre deux objets d'un même groupe : ils ne partent pas du même point. Environ 1 km.
 const ECART_GROUPE_RAD = 1.6e-4;
+
+// Marge au-delà du théâtre pour le point de sortie d'un leurre : le prolongement passe à l'extérieur du disque.
+const MARGE_SORTIE = 10_000;
 
 /** Rendre les objets des groupes supplémentaires (MODELE § 27), numérotés à partir de `premier` ; aucun tirage au hasard. */
 function creer_groupes(rouge, cibles, premier) {
@@ -67,6 +74,32 @@ function creer_groupes(rouge, cibles, premier) {
 
 
 /**
+ * Rendre les drones leurres (dummies, MODELE § 6.2) : sans charge d'attaque. Ils sont dans l'essaim de base —
+ * même répartition sur les cibles, même tactique, mêmes points de départ — et suivent le plan de vol de leur
+ * cible. Numérotés à partir de `premier`.
+ */
+function creer_leurres(rouge, comportement, cibles, hasard, contexte, premier) {
+  const leurres = rouge.leurres_nombre ?? 0;
+  // Zéro leurre : aucun tirage, le flux de hasard du reste du monde reste bit à bit identique.
+  if (!leurres) return [];
+  // Leurre (MODELE § 6.2) : avec un plan de vol DESSINÉ, il suit le plan sans sa jambe finale vers la cible —
+  // après le dernier point, il poursuivra en ligne droite. Sans plan, le « plan de vol » est la route vers la
+  // cible : il la suit, puis poursuivra en ligne droite au-delà.
+  const planDessine = rouge.plan_de_vol.length > 0;
+  return repartir_drones({...rouge, nombre: leurres}, hasard, cibles.length).map((cible, k) => {
+    const {position, route, depart} = comportement.planifier_drone(contexte, cible, hasard, OUTILS);
+    const plan = planDessine && route.length > 1;
+    const points = route.map((point) => ({geo: point, ecef: vers_ecef({...point, alt: rouge.altitude})}));
+    if (plan) points.pop();
+    const geo = {...position, alt: rouge.altitude};
+    return {
+      id: premier + k, leurre: true, plan, cible, vivant: true, arrive: false, vise: false, detection: null, connu: null,
+      depart, route: points, geo, ecef: vers_ecef(geo), vitesse: {x: 0, y: 0, z: 0},
+    };
+  });
+}
+
+/**
  * Faire avancer chaque drone actif de `dt` s par son algorithme de mouvement ; au bout de sa route, il frappe.
  * Un drone réactif visé par un tir air esquive et progresse moins (MODELE § 22.4).
  */
@@ -85,9 +118,29 @@ export function avancer_drones(monde, dt) {
     if (suivant.atteints) drone.route.splice(0, suivant.atteints);
     drone.vitesse = {x: (drone.ecef.x - avant.x) / dt, y: (drone.ecef.y - avant.y) / dt, z: (drone.ecef.z - avant.z) / dt};
     if (drone.route.length === 0) {
-      drone.arrive = true;
-      monde.fuites[drone.cible]++;
-      journaliser(monde, {type: "impact", cible: drone.cible, drone: drone.id});
+      if (drone.leurre && !drone.survole) {
+        // Leurre (MODELE § 6.2) : sur sa cible, il ne frappe pas — il la survole, puis poursuit en ligne droite
+        // (cap de vol courant) au-delà, jusqu'à sortir du théâtre.
+        drone.survole = true;
+        monde.compteurs.leurres_parvenus++;
+        // Avec un plan dessiné, le leurre n'a jamais rejoint sa cible : l'événement ne la nomme pas.
+        journaliser(monde, {type: "leurre", cible: drone.plan ? null : drone.cible, drone: drone.id});
+        const norme = OUTILS.norme(drone.vitesse);
+        if (norme > 0) {
+          const {origine, zone_rayon} = monde.scenario.theatre;
+          const distance = OUTILS.inverse(drone.geo, origine).distance + zone_rayon + MARGE_SORTIE;
+          const but = {...depuis_ecef(OUTILS.ajouter(drone.ecef, drone.vitesse, distance / norme)), alt: 0};
+          drone.route.push({geo: but, ecef: vers_ecef({...but, alt: rouge.altitude})});
+        } else {
+          drone.arrive = true;
+        }
+      } else {
+        drone.arrive = true;
+        if (!drone.leurre) {
+          monde.fuites[drone.cible]++;
+          journaliser(monde, {type: "impact", cible: drone.cible, drone: drone.id});
+        }
+      }
     }
   }
 }

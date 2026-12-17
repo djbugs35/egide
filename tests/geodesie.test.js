@@ -58,6 +58,18 @@ test("repère local : ENU → ECEF est l'inverse d'ECEF → ENU", () => {
   proche(retour.z, v.z, 1e-9);
 });
 
+test("decaler_lateralement : 1 km perpendiculaire à l'azimut, à gauche si positif, à droite si négatif", () => {
+  const depart = g.geo_deg(48.11, -1.68, 100);
+  for (const signe of [1, -1]) {
+    const decale = g.decaler_lateralement(depart, g.vers_radians(0), signe * 1000); // azimut nord
+    const local = g.vers_enu(depart, g.soustraire(g.vers_ecef(decale), g.vers_ecef(depart)));
+    // La géodésique d'azimut 90° s'écarte de la parallèle : 1,5 cm d'erreur à 1 km près de 48°.
+    proche(local.e, signe * -1000, 0.1, `est (signe ${signe})`); // gauche de l'azimut nord = ouest
+    proche(local.n, 0, 0.01, "nord");
+    proche(decale.alt, 100, 1e-6, "altitude conservée");
+  }
+});
+
 test("pas_vers : 100 km parcourus par pas de 111 m suivent la géodésique à 0,01 % près", () => {
   const depart = g.geo_deg(48, -2, 100);
   const but = g.direct(depart, g.vers_radians(123), 100_000);

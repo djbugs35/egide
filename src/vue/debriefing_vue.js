@@ -17,7 +17,9 @@ function bloc_note(d) {
   return `<div class="debrief-note note-${d.note}" title="${echapper(t("vue.debrief.bareme", {p: pourcent(d.taux)}))}">
     <strong>${d.note}</strong>
     <dl><div><dt>${t("vue.debrief.menaces")}</dt><dd>${format_entier(d.menaces)}</dd></div><div><dt>${t("vue.debrief.interceptees")}</dt><dd>${format_entier(d.interceptees)} (${pourcent(d.taux)})</dd></div>
-    <div><dt>${t("vue.debrief.frappes")}</dt><dd>${format_entier(d.frappes)}</dd></div><div><dt>${t("vue.debrief.duree")}</dt><dd>${minutes(d.duree)}</dd></div></dl></div>`;
+    <div><dt>${t("vue.debrief.frappes")}</dt><dd>${format_entier(d.frappes)}</dd></div>
+    ${d.leurres ? `<div><dt>${t("vue.debrief.leurres_abattus")}</dt><dd>${format_entier(d.leurres.abattus)}</dd></div><div><dt>${t("vue.debrief.leurres_parvenus")}</dt><dd>${format_entier(d.leurres.parvenus)}</dd></div>` : ""}
+    <div><dt>${t("vue.debrief.duree")}</dt><dd>${minutes(d.duree)}</dd></div></dl></div>`;
 }
 
 function bloc_causes(d) {

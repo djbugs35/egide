@@ -487,6 +487,32 @@
     "altitude": "Altitude of the group: the aimed point is taken at this altitude."
    }
   },
+  "global/allocation/protection_zone": {
+   "nom": "Zone protection (C2 and targets)",
+   "description": "Each aircraft protects the command centre (C2) or the target nearest to its orbit: it holds its position as long as no track threatens that point — a threat is a track whose straight-line extrapolation passes within the protection radius — and then leaves to intercept, at the analytical interception point, the threat whose closest approach to the protected point is the soonest. Deconfliction: one track is assigned to at most one aircraft per protected point, in order of urgency; an aircraft not selected holds its position.",
+   "equations": [
+    "threat: min_{t ≥ 0} |P − (d + v t)| < protection radius (ECEF), P = protected C2 or target",
+    "urgency: time of the closest approach to P, ties by the largest track strength",
+    "point = analytical interception, |D + V t| = v_a t + r_weapon (as in densite_pistes)",
+    "deconfliction: per protected point, one track → one aircraft, sorted by (urgency, strength, delay, rank)"
+   ],
+   "hypotheses": [
+    "Straight-line extrapolation of tracks in ECEF (local plane), 15-min horizon",
+    "Protected point: the C2 or target nearest the aircraft's orbit, constant over the raid even in transit; the command centre that is a swarm target counts once, as a C2",
+    "A threat must come within the interception horizon: beyond it, the aircraft cannot answer",
+    "Deconfliction within a centre: one track is assigned to at most one aircraft per protected point, in order of urgency; no deconfliction between centres — an algorithm only sees its centre's aircraft",
+    "With no threat, the aircraft holds its position (null point)"
+   ],
+   "domaine_validite": "Protecting command centres and targets against near-linear approaches; tracks at constant speed.",
+   "references": [
+    "Égide, docs/MODELE.md § 8.3 et § 10",
+    "Égide, algos/global/allocation/densite_pistes.js (analytical interception)"
+   ],
+   "parametres": {
+    "vitesse_mise_a_poste": "Speed of the aircraft heading to its point.",
+    "altitude": "Altitude of the group: the aimed point is taken at this altitude."
+   }
+  },
   "global/comportement/essaim_direct": {
    "nom": "Swarm in direct groups",
    "description": "Each group arrives from a random heading, in a tight wave, and flies straight at its target.",
@@ -759,6 +785,18 @@
  "scenarios": {
   "auto_france": {
    "nom": "Auto-configuration — France"
+  },
+  "comparaison_allocations": {
+   "nom": "Allocation comparison: 50 drones + 50 decoys, 4 spread pairs, C2 targeted"
+  },
+  "comparaison_allocations_sans_c2": {
+   "nom": "Allocation comparison without targeted C2: 50 drones + 50 decoys, 4 spread pairs"
+  },
+  "comparaison_assignement_piste": {
+   "nom": "Track assignment comparison: 50 drones + 100 decoys, 4 pairs, no ground posts, C2 not targeted"
+  },
+  "multi_menace": {
+   "nom": "Multiple threat: three 10-drone columns on one target, two pairs on the point, no ground posts"
   },
   "reference": {
    "nom": "Reference: 1,000 fast drones against a mixed defence"

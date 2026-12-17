@@ -4,7 +4,7 @@ import test from "node:test";
 import {geo_deg, vers_ecef} from "../src/moteur/geodesie.js";
 import {horizon_radar} from "../src/moteur/geometrie.js";
 import {couvertures} from "../src/moteur/couvertures.js";
-import {creer_monde, simuler} from "../src/moteur/monde.js";
+import {bilan, creer_monde, simuler} from "../src/moteur/monde.js";
 import {portee_contre_menace} from "../src/moteur/radars.js";
 import {avancer} from "../algos/global/mouvement/balistique.js";
 import {OUTILS} from "../src/moteur/outils.js";
@@ -54,6 +54,74 @@ test("groupes : ajoutés après l'essaim, ils ne changent pas le tirage de l'ess
 
 test("groupes : une cible inexistante est refusée à la résolution", () => {
   assert.throws(() => scenario({"rouge.groupes": [{...MISSILE, cible: 99}]}), /cible 99 inexistante/);
+});
+
+test("groupes : sans vitesse ni altitude, le groupe hérite de son unité et le raid aboutit", () => {
+  // Avant le fix, un groupe sans vitesse_kmh faisait des pas NaN (raid gelé au plafond des 7 200 s) et sans
+  // altitude_m des ECEF NaN (crash géodésique « points quasi antipodaux » en détection radar).
+  const SANS_REGLAGES = {unite: "vecteurs/drones/drone_reaction_notionnel", nombre: 4, cible: 0, depart_lat_deg: 47, depart_lon_deg: 2};
+  const g = scenario({...PETIT, "rouge.nombre": 0, "rouge.groupes": [SANS_REGLAGES]}).rouge.groupes[0];
+  assert.equal(g.vitesse, (800 * 1000) / 3600);
+  assert.equal(g.altitude, 100);
+  simuler(scenario({...PETIT, "rouge.nombre": 0, "rouge.groupes": [SANS_REGLAGES]}), {registre: REGISTRE, journal: false});
+});
+
+test("groupes : un avion sans vitesse_kmh est refusé — l'unité n'a pas de vitesse au sol", () => {
+  assert.throws(() => scenario({"rouge.groupes": [{unite: "vecteurs/avions/turbopropulseur_ir_notionnel", nombre: 1, cible: 0, depart_lat_deg: 49, depart_lon_deg: 3, altitude_m: 8000}]}), /vitesse_kmh requise/);
+});
+
+test("leurres : ajoutés après l'essaim, ils ne changent pas son tirage", () => {
+  const seul = creer_monde(scenario(PETIT), {registre: REGISTRE});
+  const avec = creer_monde(scenario({...PETIT, "rouge.leurres_nombre": 4}), {registre: REGISTRE});
+  assert.equal(avec.drones.length, 24);
+  assert.deepEqual(avec.drones.slice(0, 20).map((d) => d.geo), seul.drones.map((d) => d.geo));
+  assert.ok(avec.drones.slice(20).every((d) => d.leurre === true), "seuls les derniers sont des leurres");
+});
+
+test("leurres : dans l'essaim de base, ils suivent le plan de vol de leur cible", () => {
+  const monde = creer_monde(scenario({...PETIT, "rouge.leurres_nombre": 5}), {registre: REGISTRE});
+  const leurres = monde.drones.filter((d) => d.leurre);
+  assert.equal(leurres.length, 5);
+  assert.ok(leurres.every((d) => Number.isInteger(d.cible) && d.cible >= 0 && d.cible < monde.cibles.length), "un leurre vise une cible comme un drone de l'essaim");
+  assert.ok(leurres.every((d) => d.route.length >= 1 && d.survole === undefined), "plan de vol intact au départ");
+});
+
+test("leurres : avec un plan de vol dessiné, ils suivent le plan sans rejoindre la cible", () => {
+  const PLAN = [{lat_deg: 46.9, lon_deg: 2.2}, {lat_deg: 47.1, lon_deg: 2.8}];
+  const monde = creer_monde(scenario({...PETIT, "rouge.leurres_nombre": 5, "rouge.tactique": "plan_de_vol", "rouge.plan_de_vol": PLAN}), {registre: REGISTRE});
+  const leurres = monde.drones.filter((d) => d.leurre);
+  assert.ok(leurres.every((d) => d.plan === true), "le plan dessiné retire la jambe finale");
+  assert.ok(leurres.every((d) => d.route.at(-1).geo !== monde.cibles[d.cible].geo), "la route ne finit pas sur la cible");
+  // L'essaim, lui, finit bien sur sa cible.
+  assert.ok(monde.drones.filter((d) => !d.leurre).every((d) => d.route.at(-1).geo === monde.cibles[d.cible].geo));
+});
+
+test("leurres : sans défense, avec plan dessiné, ils suivent le plan puis sortent du théâtre sans nommer la cible", () => {
+  const PLAN = [{lat_deg: 46.9, lon_deg: 2.2}, {lat_deg: 47.1, lon_deg: 2.8}];
+  const monde = simuler(scenario({...PETIT, "bleu.avions.0.nombre": 0, "bleu.avions.1.nombre": 0, "rouge.leurres_nombre": 10, "rouge.tactique": "plan_de_vol", "rouge.plan_de_vol": PLAN}), {registre: REGISTRE});
+  assert.equal(bilan(monde).leurres_parvenus, 10);
+  assert.ok(monde.drones.filter((d) => d.leurre).every((d) => d.arrive), "tous ont quitté le théâtre");
+  const leurs = monde.evenements.filter((e) => e.type === "leurre");
+  assert.equal(leurs.length, 10);
+  assert.ok(leurs.every((e) => e.cible === null), "aucun leurre n'a survolé sa cible : l'événement ne la nomme pas");
+});
+
+test("leurres : sans défense, ils survolent leur cible sans frapper, puis sortent du théâtre", () => {
+  const monde = simuler(scenario({...PETIT, "bleu.avions.0.nombre": 0, "bleu.avions.1.nombre": 0, "rouge.leurres_nombre": 10}), {registre: REGISTRE});
+  assert.equal(bilan(monde).fuites, 20, "les fuites ne comptent que les drones chargés");
+  assert.equal(bilan(monde).leurres_parvenus, 10);
+  assert.equal(monde.evenements.filter((e) => e.type === "leurre").length, 10);
+  // Le prolongement en ligne droite mène hors du théâtre : à la fin du raid, tout leurre a quitté la zone.
+  const {origine, zone_rayon} = monde.scenario.theatre;
+  assert.ok(monde.drones.filter((d) => d.leurre).every((d) => d.arrive && OUTILS.inverse(d.geo, origine).distance > zone_rayon));
+});
+
+test("leurres : sans défense, ils arrivent sans frapper — comptés, mais pas des fuites", () => {
+  const monde = simuler(scenario({...PETIT, "bleu.avions.0.nombre": 0, "bleu.avions.1.nombre": 0, "rouge.leurres_nombre": 10}), {registre: REGISTRE});
+  assert.equal(bilan(monde).fuites, 20, "les fuites ne comptent que les drones chargés");
+  assert.equal(bilan(monde).leurres_parvenus, 10);
+  assert.equal(monde.evenements.filter((e) => e.type === "impact").length, 20);
+  assert.equal(monde.evenements.filter((e) => e.type === "leurre").length, 10);
 });
 
 test("arc balistique : un chasseur au départ ne l'engage pas, il arrive au but", () => {

@@ -77,6 +77,17 @@ dimensionnée pour c drones moins cette pré-attrition, car on ignore laquelle s
 La simulation (étape 2) remplace cette approximation et doit la retrouver quand l'essaim est
 uniformément réparti.
 
+### 6.2 Leurres
+En plus de l'essaim, `rouge.leurres_nombre` drones peuvent être envoyés comme leurres (dummies) : sans charge
+d'attaque et sans jamais être redirigés. Ils sont **dans l'essaim de base** — même répartition sur les cibles, même
+tactique, mêmes points de départ — et **suivent le plan de vol** de leur cible. Sans plan dessiné, ce plan est la
+route vers la cible : ils la suivent, puis, sans frapper, **poursuivent en ligne droite** (cap de vol courant) au-delà,
+jusqu'à sortir du théâtre. **Avec un plan de vol dessiné** (`rouge.plan_de_vol`), ils suivent les points de passage
+**sans rejoindre la cible** : après le dernier point, ils poursuivent en ligne droite, jusqu'à sortir du théâtre. Ils
+sont détectés et abattus comme les drones. À la fin de leur route, ils comptent comme `leurres_parvenus`, ne comptent
+pas de fuite et ne signalent pas de brèche à l'essaim réactif. Leur seul effet est de distraire la défense et de lui
+faire consommer des munitions (`leurres_detruits`, `leurres_parvenus` au bilan).
+
 ## 7 · Limites connues
 - Couverture radar sans relief : continue le long de la frontière, à l'horizon du § 2 (le relief arrive au jalon 2).
 - Pas de contre-mesures, pas de leurres, pas de manœuvre d'évitement des drones.
@@ -109,10 +120,34 @@ qu'après `delai_reaction_s`. Toutes les `avions_pas_decision_s`, la conduite :
    |D + V t| ≤ v_a t + r_arme (racine du trinôme, `delai_interception`), dans un horizon de 15 min ;
 4. envoie l'avion au point extrapolé qui maximise effectif / (1 + avions déjà envoyés dans la même cellule).
 
+L'affectation du point 4 est l'algorithme de scénario `conduite.allocation` (§ 10) : par défaut la densité des pistes
+décrite ci-dessus ; `plus_proche` envoie chaque avion sur sa piste la plus proche ; `protection_zone` fait protéger à
+chaque avion le C2 ou la cible la plus proche de son orbite : il tient sa position tant qu'aucune piste ne menace ce
+point — son extrapolation rectiligne passe à moins de `conduite.rayon_protection_km` (défaut 15 km) et dans
+l'horizon de 15 min — et part alors intercepter la menace dont l'approche la plus proche du point protégé est la plus
+proche dans le temps (hypothèses : extrapolation rectiligne dans le plan ECEF ; le CDC visé par l'essaim compte une
+seule fois, comme C2 ; déconfliction au sein du centre : une piste n'est affectée qu'à un seul avion par point
+protégé, dans l'ordre d'urgence ; pas de déconfliction entre centres, l'algorithme ne voit que les avions de son
+centre). Pour cette allocation seulement, la carte trace le rayon en pointillés autour de chaque C2 en
+service et de chaque cible, avec sa valeur en kilomètres (2D et 3D).
+
 ### 8.4 Mouvement des avions
 Mise à poste à `avions_vitesse_kmh` (ligne droite ; le virage, § 3.1, est négligé). Dès qu'un drone se
 rapproche à moins de 3 portées d'arme, l'avion passe en engagement et vole vers lui à
 `avions_vitesse_engagement_kmh`. Sans cible restante, il se replanifie ou revient à son orbite.
+Vol en paire optionnel (`avions[].paires`) : dans un groupe, les avions partent deux par deux d'un même point
+nominal, décalés latéralement de `avions[].ecart_paire_km` (défaut 1 km) ; le point de poste est décalé de la même
+quantité, perpendiculairement à la route, pour que la paire transite sur des géodésiques quasi parallèles
+(hypothèse simplificatrice : l'écart latéral est constant sur le transit). Une orbite dessinée dans l'éditeur n'est
+pas déplacée ; son compagnon prend tout l'écart.
+Zones de tir amies optionnelles (`conduite.avions_hors_zones_tir`, éteint) : la zone de tir de chaque cible —
+l'enveloppe d'engagement de ses postes et batteries sol en service — forme un cercle interdit pour les avions (type
+« avion », les drones défensifs en sont exclus). Le point de
+poste est repoussé juste hors des cercles (marge de 500 m) et le transit reçoit un point de contournement pour
+chaque cercle que la branche traverse, à 1,3 × son rayon, avec la même projection plane locale que le détour de
+l'essaim (§ 22.3). Seuls la mise à poste et son transit sont contraints : le retour à l'orbite vole direct et la
+poursuite d'engagement chasse la menace (hypothèse simplificatrice : un point de contournement peut se trouver
+dans un autre cercle seulement si les deux cercles se chevauchent).
 
 ### 8.5 Tirs
 - Air : sur le drone non visé le plus proche à portée. Laser : impact après `laser_duree_designation_s`, l'avion
@@ -194,7 +229,7 @@ scénario (`rouge.tactique`, `bleu.conduite.pistage`, `bleu.conduite.allocation`
 | mouvement | unité (drone, avion) | `avancer(mobile, route, distance, outils)` |
 | detection | unité (radar) | `preparer(scenario, radar, outils)`, `detecte(etat, drone, outils)` |
 | pistage | scénario (`bleu.conduite.pistage`) | `pister(drones, outils)` |
-| allocation | scénario (`bleu.conduite.allocation`) | `allouer(avions, pistes, outils)` |
+| allocation | scénario (`bleu.conduite.allocation`) | `allouer(avions, pistes, outils, contexte)` |
 | tir | unité (arme) | `planifier_tir(arme, distance)` |
 | tir_sol | unité (poste) | `cadence(poste, vitesse_cible)` |
 
@@ -824,9 +859,11 @@ Le débriefing se calcule après le raid, à partir de l'état final du monde et
 ne change rien à la simulation : c'est une lecture, valable en vue 2D comme en 3D.
 
 ### 28.1 Note de la défense
-Les menaces comptent l'essaim et les groupes (§ 27). Une menace est interceptée si elle est détruite (air, sol ou
-brouillage), et frappe si elle arrive. Taux d'interception τ = interceptées / menaces. Note : A si τ ≥ 95 %, B si
-τ ≥ 85 %, C si τ ≥ 70 %, D si τ ≥ 50 %, E sinon. Ces seuils sont un barème de jeu, sans autre fondement.
+Les menaces comptent l'essaim et les groupes (§ 27), leurres exclus : sans charge d'attaque, ils ne sont ni
+menaces ni frappes — ils sont rapportés à part (leurres abattus, leurres parvenus). Une menace est interceptée si
+elle est détruite (air, sol ou brouillage), et frappe si elle arrive. Taux d'interception τ = interceptées /
+menaces. Note : A si τ ≥ 95 %, B si τ ≥ 85 %, C si τ ≥ 70 %, D si τ ≥ 50 %, E sinon. Ces seuils sont un barème
+de jeu, sans autre fondement.
 
 ### 28.2 Cause de chaque frappe
 Une frappe reçoit la première cause qui s'applique : **non détectée** (aucun radar ne l'a vue), **détectée, inconnue de

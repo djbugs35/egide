@@ -1,0 +1,273 @@
+{
+  "_aide": {
+    "_": "Scenario Egide, format 2 : les unites sont referencees dans le catalogue unites/ (ou prive/unites/). Unites d'affichage indiquees par le suffixe de chaque cle.",
+    "format": "Version du format de scenario.",
+    "nom": "Nom affiche du scenario.",
+    "theatre": "Ou se joue le raid.",
+    "rouge": "Force attaquante : l'essaim.",
+    "bleu": "Defense : avions, postes sol, radar, conduite.",
+    "simulation": "Reglages du calcul."
+  },
+  "format": 2,
+  "nom": "Comparaison d'allocation : 50 drones + 50 leurres, 4 paires réparties, C2 ciblé",
+  "theatre": {
+    "_aide": {
+      "origine_lat_deg": "Latitude du centre de la zone defendue (WGS84).",
+      "origine_lon_deg": "Longitude du centre de la zone defendue (WGS84).",
+      "zone_rayon_km": "Rayon du disque defendu, mesure le long de l'ellipsoide.",
+      "cibles_nombre": "Nombre de cibles a proteger : les cibles placees d'abord, puis des cibles tirees au hasard dans 70 % du rayon.",
+      "cibles_placees": "Cibles placees a la main (editeur) : liste de {lat_deg, lon_deg}. Les autres cibles sont tirees au hasard.",
+      "cibles_placees[].lat_deg": "Latitude de la cible placee (WGS84).",
+      "cibles_placees[].lon_deg": "Longitude de la cible placee (WGS84).",
+      "zones": "Zones dessinees (editeur) : liste de {nom, type, points}. Une zone 'protegee' compte les drones qui y penetrent ; une zone 'annotation' ne sert qu'a l'affichage.",
+      "zones[].nom": "Nom affiche de la zone.",
+      "zones[].type": "'protegee' (incursions comptees au bilan) ou 'annotation'.",
+      "zones[].points": "Sommets du polygone, liste de {lat_deg, lon_deg}, au moins trois.",
+      "terrain": "Terrain du catalogue (unites/terrains/…) : le relief masque radars et liaisons radio (MODELE § 16) ; null : Terre lisse."
+    },
+    "origine_lat_deg": 47,
+    "origine_lon_deg": 2.5,
+    "zone_rayon_km": 150,
+    "cibles_nombre": 3,
+    "cibles_placees": [
+      {"lat_deg": 47.2, "lon_deg": 2.15},
+      {"lat_deg": 46.8, "lon_deg": 2.75},
+      {"lat_deg": 47.0, "lon_deg": 3.1}
+    ],
+    "terrain": null
+  },
+  "rouge": {
+    "_aide": {
+      "unite": "Identifiant du drone dans le catalogue.",
+      "nombre": "Taille de l'essaim.",
+      "leurres_nombre": "Drones leurres (dummies) en plus de l'essaim : sans charge d'attaque, ils sont dans l'essaim de base (memes points de depart, meme tactique) ; sans plan dessine, ils suivent la route vers leur cible puis, sans frapper, poursuivent en ligne droite ; avec un plan dessine, ils suivent le plan sans rejoindre la cible, puis poursuivent en ligne droite, jusqu'a quitter le theatre.",
+      "tactique": "Comportement de l'essaim : 'direct', 'disperse', 'fourmi', 'plan_de_vol' (algos/global/comportement/…) ou l'identifiant complet d'un algorithme de comportement (MODELE § 8.2, § 12).",
+      "groupes": "Menaces supplementaires, en plus de l'essaim : chaque groupe a son unite, son point de depart, sa cible et son altitude (MODELE § 27).",
+      "groupes[].nom": "Nom affiche du groupe ; absent : celui de l'unite.",
+      "groupes[].unite": "Identifiant de l'unite du groupe dans le catalogue.",
+      "groupes[].surcharges": "Valeurs qui remplacent celles de l'unite pour ce groupe.",
+      "groupes[].nombre": "Nombre d'objets du groupe.",
+      "groupes[].cible": "Rang de la cible visee (0 : C1).",
+      "groupes[].depart_lat_deg": "Latitude du point de depart.",
+      "groupes[].depart_lon_deg": "Longitude du point de depart.",
+      "groupes[].altitude_m": "Altitude de vol en croisiere ; ignoree par une trajectoire balistique. Absente : l'altitude de croisiere de l'unite, sinon 0.",
+      "groupes[].vitesse_kmh": "Vitesse au sol, supposee constante. Absente : celle de l'unite ; requise si l'unite n'en a pas.",
+      "groupes[].ser_m2": "Surface equivalente radar ; absente : celle de l'unite, sinon la portee du catalogue s'applique (MODELE § 27.1).",
+      "groupes[].instant_s": "Instant de depart depuis le debut du raid.",
+      "groupes[].trajectoire": "'croisiere' : altitude constante ; 'balistique' : arc parabolique (MODELE § 27.3).",
+      "groupes[].apogee_km": "Trajectoire balistique : altitude au milieu du trajet.",
+      "concentration_max": "Nombre maximal de drones portes sur une meme cible ; fixe le nombre de groupes (MODELE § 6.1).",
+      "etalement_s": "Tactique 'disperse' : duree sur laquelle les departs sont etales.",
+      "fourmi_eclatement_rayon_km": "Tactique 'fourmi' : distance au centre ou le couloir eclate vers les cibles.",
+      "fourmi_largeur_couloir_km": "Tactiques 'fourmi' et 'plan_de_vol' : largeur du couloir compact.",
+      "plan_de_vol": "Tactique 'plan_de_vol' : points de passage de l'essaim, liste de {lat_deg, lon_deg} ; apres le dernier, chaque drone rejoint sa cible.",
+      "plan_de_vol[].lat_deg": "Latitude du point de passage (WGS84).",
+      "plan_de_vol[].lon_deg": "Longitude du point de passage (WGS84).",
+      "surcharges": "Valeurs qui remplacent celles de l'unite pour ce scenario (cles et unites du fichier d'unite).",
+      "reaction": "Reaction de l'essaim a la defense (MODELE § 22) : null (aucune), 'adaptatif' (algos/global/reaction/essaim_adaptatif) ou l'identifiant complet d'un algorithme de reaction.",
+      "reaction_delai_s": "Reaction : delai de diffusion d'une perte ou d'une frappe dans le reseau maille de l'essaim.",
+      "reaction_pas_s": "Reaction : periode des decisions des drones.",
+      "reaction_rayon_danger_km": "Reaction : rayon d'un foyer de pertes ; un drone a moins de ce rayon de sa cible ne s'en detourne plus.",
+      "reaction_seuil_pertes": "Reaction : pertes a partir desquelles un foyer est contourne.",
+      "reaction_allongement_max": "Reaction : allongement relatif de route accepte pour une reaffectation ou un detour.",
+      "reaction_seuil_gain": "Reaction : gain de survie estimee (0 a 1) qui declenche une reaffectation de cible.",
+      "reaction_reaffectations_max": "Reaction : reaffectations de cible au plus par drone.",
+      "reaction_detours_max": "Reaction : detours au plus par drone.",
+      "reaction_esquive_reduction": "Reaction : fraction du Pk d'un tir air retiree par l'esquive (0 : pas d'esquive).",
+      "reaction_esquive_perte_vitesse": "Reaction : fraction de progression perdue tant qu'un tir air vise le drone."
+    },
+    "unite": "vecteurs/drones/drone_reaction_notionnel",
+    "nombre": 50,
+    "leurres_nombre": 50,
+    "tactique": "plan_de_vol",
+    "concentration_max": 20,
+    "etalement_s": 120,
+    "fourmi_eclatement_rayon_km": 60,
+    "fourmi_largeur_couloir_km": 6,
+    "plan_de_vol": [
+      {"lat_deg": 47.4, "lon_deg": 2.3},
+      {"lat_deg": 47.4, "lon_deg": 3.0}
+    ],
+    "surcharges": {},
+    "reaction": null,
+    "reaction_delai_s": 2,
+    "reaction_pas_s": 5,
+    "reaction_rayon_danger_km": 10,
+    "reaction_seuil_pertes": 3,
+    "reaction_allongement_max": 0.3,
+    "reaction_seuil_gain": 0.2,
+    "reaction_reaffectations_max": 1,
+    "reaction_detours_max": 2,
+    "reaction_esquive_reduction": 0.3,
+    "reaction_esquive_perte_vitesse": 0.3,
+    "groupes": []
+  },
+  "bleu": {
+    "_aide": {
+      "avions": "Groupes de vecteurs defensifs en attente : avions et drones defensifs (armes, intercepteurs a usage unique, brouilleurs) ; chaque groupe a son type et son effectif.",
+      "avions[].unite": "Identifiant de l'avion dans le catalogue.",
+      "avions[].nombre": "Nombre d'avions du groupe.",
+      "avions[].altitude_m": "Altitude de vol du groupe, en orbite comme en mise a poste.",
+      "avions[].paires": "Vol en paire (2 par 2) : les avions du groupe partent deux a deux du meme point et transitent sur des trajectoires paralleles.",
+      "avions[].ecart_paire_km": "Ecart lateral entre les deux avions d'une paire, en kilometres.",
+      "avions[].surcharges": "Valeurs qui remplacent celles de l'avion pour ce groupe.",
+      "avions[].surcharges_emport": "Valeurs qui remplacent celles de son arme pour ce groupe.",
+      "avions[].orbites_placees": "Orbites placees a la main (editeur) : liste de {lat_deg, lon_deg}, une par avion ; les avions en plus sont places au hasard.",
+      "sol": "Postes sol-air, repartis a parts egales sur les cibles.",
+      "radar": "Couverture radar : continue le long de la frontiere, a l'horizon du type de radar choisi (MODELE § 2).",
+      "conduite": "Centre de conduite des avions.",
+      "ordres": "Ordres donnes en cours de raid (editeur) : a l'instant t_s, les avions cites rallient le point ; la conduite les reprend une fois arrives.",
+      "ordres[].t_s": "Instant de l'ordre depuis le debut du raid.",
+      "ordres[].avions": "Numeros des avions concernes (ordre de creation : groupes dans l'ordre du scenario).",
+      "ordres[].lat_deg": "Latitude du point a rallier.",
+      "ordres[].lon_deg": "Longitude du point a rallier.",
+      "reseau": "Reseau d'information entre radars, centre de conduite et avions (MODELE § 15.2)."
+    },
+    "avions": [
+      {
+        "unite": "vecteurs/avions/turbopropulseur_ir_notionnel",
+        "nombre": 8,
+        "altitude_m": 1000,
+        "paires": true,
+        "ecart_paire_km": 1,
+        "surcharges": {},
+        "surcharges_emport": {},
+        "orbites_placees": [
+          {"lat_deg": 47, "lon_deg": 2.5},
+          {"lat_deg": 47.2, "lon_deg": 2.15},
+          {"lat_deg": 46.8, "lon_deg": 2.75},
+          {"lat_deg": 47.0, "lon_deg": 3.1}
+        ]
+      },
+      {
+        "unite": "vecteurs/avions/turbopropulseur_laser_notionnel",
+        "nombre": 0,
+        "altitude_m": 1000,
+        "paires": false,
+        "ecart_paire_km": 1,
+        "surcharges": {},
+        "surcharges_emport": {}
+      },
+      {
+        "unite": "vecteurs/drones_defensifs/drone_arme_notionnel",
+        "nombre": 0,
+        "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
+        "surcharges": {},
+        "surcharges_emport": {}
+      },
+      {
+        "unite": "vecteurs/drones_defensifs/intercepteur_kamikaze_notionnel",
+        "nombre": 0,
+        "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
+        "surcharges": {},
+        "surcharges_emport": {}
+      },
+      {
+        "unite": "vecteurs/drones_defensifs/brouilleur_notionnel",
+        "nombre": 0,
+        "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
+        "surcharges": {},
+        "surcharges_emport": {}
+      }
+    ],
+    "sol": {
+      "_aide": {
+        "unite": "Identifiant du poste dans le catalogue.",
+        "nombre": "Nombre de postes sol-air.",
+        "munitions": "Stock total de munitions sol, partage a parts egales entre les postes.",
+        "surcharges": "Valeurs qui remplacent celles du poste pour ce scenario.",
+        "batteries": "Batteries sol-air placees une a une sur la carte (deploiement, MODELE § 21.2), en plus des 'nombre' postes repartis sur les cibles.",
+        "batteries[].lat_deg": "Latitude de la batterie.",
+        "batteries[].lon_deg": "Longitude de la batterie.",
+        "batteries[].unite": "Unite de la batterie dans le catalogue (sites/postes/...) ; absente : celle du dispositif commun.",
+        "batteries[].surcharges": "Valeurs qui remplacent celles de l'unite pour cette batterie, algorithmes compris (algos).",
+        "batteries[].munitions": "Munitions propres de la batterie."
+      },
+      "unite": "sites/postes/poste_sol_air_notionnel",
+      "nombre": 0,
+      "munitions": 0,
+      "surcharges": {}
+    },
+    "radar": {
+      "_aide": {
+        "unite": "Identifiant du radar dans le catalogue.",
+        "surcharges": "Valeurs qui remplacent celles du radar pour ce scenario.",
+        "disposition": "'frontiere' : radars repartis le long de la frontiere ; 'sites' : radars places un a un (MODELE § 15.1).",
+        "sites": "Positions des radars en disposition 'sites'.",
+        "sites[].lat_deg": "Latitude du radar.",
+        "sites[].lon_deg": "Longitude du radar.",
+        "sites[].unite": "Unite propre de ce radar (capteurs/radars/...) ; absente : celle du radar commun (MODELE § 21.1).",
+        "sites[].surcharges": "Valeurs qui remplacent celles de l'unite pour ce radar."
+      },
+      "unite": "capteurs/radars/radar_basse_altitude_notionnel",
+      "surcharges": {},
+      "disposition": "frontiere",
+      "sites": []
+    },
+    "conduite": {
+      "_aide": {
+        "delai_reaction_s": "Duree detection -> decision -> ordre de mise a poste.",
+        "pas_decision_s": "Periode de replanification des mises a poste (MODELE § 8.3).",
+        "interception_profondeur_km": "Profondeur dans la zone ou l'on veut intercepter ; sert aux abaques (MODELE § 3.2).",
+        "pistage": "Algorithme qui regroupe les detections en pistes (algos/global/pistage/…).",
+        "allocation": "Algorithme qui affecte les avions libres aux pistes (algos/global/allocation/…).",
+        "avions_hors_zones_tir": "Vrai : les avions (type avion) ne penetrent pas la zone de tir de chaque cible — enveloppe d'engagement des postes et batteries qui la defendent ; le point est repousse hors de zone et le transit la contourne (MODELE § 8.4).",
+        "rayon_protection_km": "Rayon (km) de chaque point protege (C2 ou cible) : une piste dont l'extrapolation passe a moins de ce rayon le menace pour l'allocation 'protection_zone' (MODELE § 8.3)."
+      },
+      "delai_reaction_s": 90,
+      "pas_decision_s": 5,
+      "interception_profondeur_km": 50,
+      "pistage": "global/pistage/cellules",
+      "allocation": "global/allocation/densite_pistes",
+      "avions_hors_zones_tir": false,
+      "rayon_protection_km": 15
+    },
+    "reseau": {
+      "_aide": {
+        "mode": "'complet' : tout le monde parle avec tout le monde, sans delai ; 'liaisons' : seules les liaisons listees portent l'information (MODELE § 15.2).",
+        "centre_lat_deg": "Latitude du centre de conduite ; null : au centre du theatre.",
+        "centre_lon_deg": "Longitude du centre de conduite ; null : au centre du theatre.",
+        "liaisons": "Liaisons du reseau en mode 'liaisons'.",
+        "liaisons[].de": "Extremite : 'conduite' (CDC principal), 'centre:<k>' (autre CDC), 'radar:<i>' (R<i+1>), 'avions:<g>' (groupe g de bleu.avions) ou 'sol:<i>' (postes sol de la cible C<i+1>).",
+        "liaisons[].vers": "Autre extremite, memes noms ; une liaison porte l'information dans les deux sens.",
+        "liaisons[].moyen": "Moyen de communication : identifiant d'une unite de unites/liaisons/.",
+        "conduite_ciblee": "Vrai : le centre de conduite compte parmi les cibles de l'essaim ; frappe, il est detruit (MODELE § 15.4).",
+        "pannes": "Pannes et destructions datees (editeur, mode ordres) : a l'instant t_s, l'element cesse de fonctionner.",
+        "pannes[].t_s": "Instant de la panne depuis le debut du raid.",
+        "pannes[].element": "Element en panne : 'conduite', 'centre:<k>', 'radar:<i>', 'liaison:<k>' (k-ieme liaison de la liste) ou 'batterie:<j>' (j-ieme batterie placee).",
+        "pannes[].cause": "Cause racontee a l'ecran (MODELE § 29) : 'panne' (defaut), 'maintenance', 'meteo' ou 'coupure'.",
+        "pannes[].portee": "Radar seulement : facteur de portee dans ]0, 1[ ; le radar reste en service mais voit moins loin. Absent : hors service.",
+        "pannes[].duree_s": "Duree de la panne ; null : definitive.",
+        "centres": "Centres de detection et de controle supplementaires (CDC 2, CDC 3...) : liste de {nom, lat_deg, lon_deg} ; noeuds 'centre:<k>' (MODELE § 18).",
+        "centres[].nom": "Nom affiche du centre.",
+        "centres[].lat_deg": "Latitude du centre.",
+        "centres[].lon_deg": "Longitude du centre.",
+        "centres[].allocation": "Algorithme d'allocation propre a ce centre (algos/global/allocation/...) ; absent : celui de bleu.conduite (MODELE § 21.3).",
+        "equipements": "Moyens de communication dont chaque noeud est equipe (MODELE § 21.4) : une liaison se tire sur un moyen commun aux deux bouts.",
+        "equipements[].noeud": "Noeud equipe : 'conduite', 'centre:<k>', 'radar:<i>', 'avions:<g>' ou 'sol:<i>'.",
+        "equipements[].moyens": "Identifiants des moyens (liaisons/...) dont le noeud est equipe."
+      },
+      "mode": "complet",
+      "centre_lat_deg": null,
+      "centre_lon_deg": null,
+      "liaisons": [],
+      "conduite_ciblee": true,
+      "pannes": [],
+      "centres": []
+    }
+  },
+  "simulation": {
+    "_aide": {
+      "pas_s": "Pas de temps ; 0,5 s = 111 m parcourus par un drone a 800 km/h.",
+      "graine": "Graine du generateur aleatoire : meme graine, meme deroulement."
+    },
+    "pas_s": 0.5,
+    "graine": 42
+  }
+}

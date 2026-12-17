@@ -73,5 +73,5 @@ export function decrire(survol, monde) {
   }
   const drone = survol.objet;
   const vu = drone.detection === null ? t("vue.infobulle.non_detecte") : t("vue.infobulle.detecte_depuis", {duree: format_duree(monde.t - drone.detection)});
-  return `${t("vue.infobulle.drone", {n: drone.id + 1, cible: drone.cible + 1})}\n${vu}`;
+  return `${t(drone.leurre ? (drone.plan ? "vue.infobulle.leurre_plan" : "vue.infobulle.leurre") : "vue.infobulle.drone", {n: drone.id + 1, cible: drone.cible + 1})}\n${vu}`;
 }

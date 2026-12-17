@@ -1,6 +1,6 @@
 // Volumes et information de la vue 3D (jalon 14.2, MODELE § 23) : couvertures radar, bulles sol, liaisons, ralliements,
 // tirs, impulsions et plots. Tout vient de scene3d.js ou des effets de la 2D : aucun calcul de portée ici.
-import {vers_degres} from "../moteur/geodesie.js";
+import {direct, vers_degres} from "../moteur/geodesie.js";
 import {COULEURS} from "./couleurs.js";
 import {contour_objet, enveloppes_a_montrer} from "./couvertures_vue.js";
 import {avancement} from "./effets.js";
@@ -155,6 +155,19 @@ export function creer_couches3d(Cesium, viewer, hauteur_sol) {
     }
   }
 
+  /** Tracer le rayon de protection (MODELE § 8.3) au sol, autour des C2 en service et des cibles : l'allocation « protection de zone » est la seule à l'utiliser. */
+  function maj_protections(monde) {
+    const conduite = monde.scenario.conduite;
+    if (conduite?.allocation !== "global/allocation/protection_zone" || !conduite.rayon_protection) return;
+    const rayon = conduite.rayon_protection;
+    // Le CDC visé par l'essaim est une cible et un C2 à la fois : il n'est tracé qu'une fois.
+    const proteges = [...monde.reseau.centres.filter((c) => !c.hs), ...monde.cibles.filter((c) => !c.conduite)];
+    for (const {geo} of proteges) {
+      const points = Array.from({length: 72}, (_, i) => direct(geo, (2 * Math.PI * i) / 72, rayon));
+      traits.poser(points.map((p) => position(vers_degres(p.lat), vers_degres(p.lon), 0)), COULEURS.conduite, 0.7);
+    }
+  }
+
   function maj_ralliements(monde, calques, exageration) {
     for (const avion of monde.avions) {
       if (avion.perdu || avion.etat !== "ralliement" || !avion.point || !calques[calque_vecteur(avion)]) continue;
@@ -214,6 +227,7 @@ export function creer_couches3d(Cesium, viewer, hauteur_sol) {
       traits.debut();
       eclats.debut();
       maj_enveloppes(monde, calques, inspection, exageration);
+      maj_protections(monde);
       if (calques.reseau) maj_liaisons(monde, exageration);
       if (calques.missions) maj_ralliements(monde, calques, exageration);
       maj_effets(effets, calques, maintenant, exageration);

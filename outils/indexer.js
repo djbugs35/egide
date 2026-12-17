@@ -26,11 +26,11 @@ export const index_unites = () => entrees_index(ids_unites_disque().filter((id) 
 /** Rendre l'index des unités privées (prive/unites/, hors git), même format ; vide sans catalogue privé. */
 export const index_unites_prive = () => entrees_index(ids_unites_disque().filter((id) => id.startsWith("prive/")));
 
-/** Rendre le contenu de l'index des algorithmes publics : identifiant, nom, rôle, fidélité. */
+/** Rendre le contenu de l'index des algorithmes publics : identifiant, nom, aide (description de la fiche), rôle, fidélité. */
 export async function index_algos() {
   const ids = ids_algos_disque().filter((id) => !id.startsWith("prive/"));
   const registre = await charger_algos(ids, importer_module);
-  return ids.map((id) => ({id, nom: registre[id].meta.nom, role: registre[id].meta.role, fidelite: registre[id].meta.fidelite}));
+  return ids.map((id) => ({id, nom: registre[id].meta.nom, description: registre[id].meta.description, role: registre[id].meta.role, fidelite: registre[id].meta.fidelite}));
 }
 
 /** Rendre le contenu de l'index des sources de carte : identifiant (« fonds/osm »), nom, type, attribution. */

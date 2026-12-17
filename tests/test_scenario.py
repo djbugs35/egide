@@ -131,6 +131,40 @@ def test_resolution_des_menaces_multiples_identique_au_jumeau_javascript():
     assert _egaux(resoudre_scenario(brut, charger_unites(ids_unites(brut))), attendu)
 
 
+def test_groupe_sans_vitesse_ni_altitude_herite_de_son_unite():
+    # Sans ce repli, un groupe sans vitesse_kmh fait des pas NaN (raid gelé) et sans altitude_m des ECEF NaN.
+    brut = json.loads(json.dumps(BRUT))
+    brut["rouge"]["groupes"] = [
+        {
+            "unite": "vecteurs/drones/drone_reaction_notionnel",
+            "nombre": 2,
+            "cible": 0,
+            "depart_lat_deg": 47,
+            "depart_lon_deg": 2,
+        }
+    ]
+    groupe = resoudre_scenario(brut, FICHIERS)["rouge"]["groupes"][0]
+    assert groupe["vitesse"] == pytest.approx(800 * 1000 / 3600)
+    assert groupe["altitude"] == 100
+
+
+def test_groupe_d_avion_sans_vitesse_kmh_refuse():
+    # Les avions n'ont pas de vitesse au sol : le groupe doit la donner explicitement.
+    brut = json.loads(json.dumps(BRUT))
+    brut["rouge"]["groupes"] = [
+        {
+            "unite": "vecteurs/avions/turbopropulseur_ir_notionnel",
+            "nombre": 1,
+            "cible": 0,
+            "depart_lat_deg": 49,
+            "depart_lon_deg": 3,
+            "altitude_m": 8000,
+        }
+    ]
+    with pytest.raises(ScenarioInvalideError, match="vitesse_kmh requise"):
+        resoudre_scenario(brut, FICHIERS)
+
+
 @pytest.mark.parametrize(
     ("panne", "message"),
     [

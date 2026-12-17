@@ -35,6 +35,7 @@
     "_aide": {
       "unite": "Identifiant du drone dans le catalogue.",
       "nombre": "Taille de l'essaim.",
+      "leurres_nombre": "Drones leurres (dummies) en plus de l'essaim : sans charge d'attaque, ils sont dans l'essaim de base (memes points de depart, meme tactique) ; sans plan dessine, ils suivent la route vers leur cible puis, sans frapper, poursuivent en ligne droite ; avec un plan dessine, ils suivent le plan sans rejoindre la cible, puis poursuivent en ligne droite, jusqu'a quitter le theatre.",
       "tactique": "Comportement de l'essaim : 'direct', 'disperse', 'fourmi', 'plan_de_vol' (algos/global/comportement/…) ou l'identifiant complet d'un algorithme de comportement (MODELE § 8.2, § 12).",
       "groupes": "Menaces supplementaires, en plus de l'essaim : chaque groupe a son unite, son point de depart, sa cible et son altitude (MODELE § 27).",
       "groupes[].nom": "Nom affiche du groupe ; absent : celui de l'unite.",
@@ -44,8 +45,8 @@
       "groupes[].cible": "Rang de la cible visee (0 : C1).",
       "groupes[].depart_lat_deg": "Latitude du point de depart.",
       "groupes[].depart_lon_deg": "Longitude du point de depart.",
-      "groupes[].altitude_m": "Altitude de vol en croisiere ; ignoree par une trajectoire balistique.",
-      "groupes[].vitesse_kmh": "Vitesse au sol, supposee constante.",
+      "groupes[].altitude_m": "Altitude de vol en croisiere ; ignoree par une trajectoire balistique. Absente : l'altitude de croisiere de l'unite, sinon 0.",
+      "groupes[].vitesse_kmh": "Vitesse au sol, supposee constante. Absente : celle de l'unite ; requise si l'unite n'en a pas.",
       "groupes[].ser_m2": "Surface equivalente radar ; absente : celle de l'unite, sinon la portee du catalogue s'applique (MODELE § 27.1).",
       "groupes[].instant_s": "Instant de depart depuis le debut du raid.",
       "groupes[].trajectoire": "'croisiere' : altitude constante ; 'balistique' : arc parabolique (MODELE § 27.3).",
@@ -72,6 +73,7 @@
     },
     "unite": "vecteurs/drones/drone_reaction_notionnel",
     "nombre": 1000,
+    "leurres_nombre": 0,
     "tactique": "fourmi",
     "concentration_max": 300,
     "etalement_s": 120,
@@ -97,6 +99,8 @@
       "avions[].unite": "Identifiant de l'avion dans le catalogue.",
       "avions[].nombre": "Nombre d'avions du groupe.",
       "avions[].altitude_m": "Altitude de vol du groupe, en orbite comme en mise a poste.",
+      "avions[].paires": "Vol en paire (2 par 2) : les avions du groupe partent deux a deux du meme point et transitent sur des trajectoires paralleles.",
+      "avions[].ecart_paire_km": "Ecart lateral entre les deux avions d'une paire, en kilometres.",
       "avions[].surcharges": "Valeurs qui remplacent celles de l'avion pour ce groupe.",
       "avions[].surcharges_emport": "Valeurs qui remplacent celles de son arme pour ce groupe.",
       "avions[].orbites_placees": "Orbites placees a la main (editeur) : liste de {lat_deg, lon_deg}, une par avion ; les avions en plus sont places au hasard.",
@@ -115,6 +119,8 @@
         "unite": "vecteurs/avions/turbopropulseur_ir_notionnel",
         "nombre": 20,
         "altitude_m": 1000,
+        "paires": false,
+        "ecart_paire_km": 1,
         "surcharges": {},
         "surcharges_emport": {}
       },
@@ -122,6 +128,8 @@
         "unite": "vecteurs/avions/turbopropulseur_laser_notionnel",
         "nombre": 30,
         "altitude_m": 1000,
+        "paires": false,
+        "ecart_paire_km": 1,
         "surcharges": {},
         "surcharges_emport": {}
       },
@@ -129,6 +137,8 @@
         "unite": "vecteurs/drones_defensifs/drone_arme_notionnel",
         "nombre": 0,
         "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
         "surcharges": {},
         "surcharges_emport": {}
       },
@@ -136,6 +146,8 @@
         "unite": "vecteurs/drones_defensifs/intercepteur_kamikaze_notionnel",
         "nombre": 0,
         "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
         "surcharges": {},
         "surcharges_emport": {}
       },
@@ -143,6 +155,8 @@
         "unite": "vecteurs/drones_defensifs/brouilleur_notionnel",
         "nombre": 0,
         "altitude_m": 300,
+        "paires": false,
+        "ecart_paire_km": 1,
         "surcharges": {},
         "surcharges_emport": {}
       }
@@ -187,13 +201,17 @@
         "pas_decision_s": "Periode de replanification des mises a poste (MODELE § 8.3).",
         "interception_profondeur_km": "Profondeur dans la zone ou l'on veut intercepter ; sert aux abaques (MODELE § 3.2).",
         "pistage": "Algorithme qui regroupe les detections en pistes (algos/global/pistage/…).",
-        "allocation": "Algorithme qui affecte les avions libres aux pistes (algos/global/allocation/…)."
+        "allocation": "Algorithme qui affecte les avions libres aux pistes (algos/global/allocation/…).",
+        "avions_hors_zones_tir": "Vrai : les avions (type avion) ne penetrent pas la zone de tir de chaque cible — enveloppe d'engagement des postes et batteries qui la defendent ; le point est repousse hors de zone et le transit la contourne (MODELE § 8.4).",
+        "rayon_protection_km": "Rayon (km) de chaque point protege (C2 ou cible) : une piste dont l'extrapolation passe a moins de ce rayon le menace pour l'allocation 'protection_zone' (MODELE § 8.3)."
       },
       "delai_reaction_s": 90,
       "pas_decision_s": 5,
       "interception_profondeur_km": 50,
       "pistage": "global/pistage/cellules",
-      "allocation": "global/allocation/densite_pistes"
+      "allocation": "global/allocation/densite_pistes",
+      "avions_hors_zones_tir": false,
+      "rayon_protection_km": 15
     },
     "reseau": {
       "_aide": {
